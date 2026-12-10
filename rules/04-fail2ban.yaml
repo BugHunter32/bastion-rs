@@ -1,0 +1,15 @@
+id: "F2B-001"
+name: "Install and Enable Fail2Ban"
+description: "Automatically bans IP addresses after repeated failed SSH login attempts."
+category: "Intrusion Prevention"
+os_targets: ["Ubuntu", "Debian"]
+severity: "High"
+
+check:
+  type: "command"
+  command: "systemctl is-active fail2ban"
+  expect_contains: "active"
+
+apply:
+  type: "command"
+  command: "apt-get update -y && apt-get install -y fail2ban && systemctl enable --now fail2ban"

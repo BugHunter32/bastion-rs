@@ -1,0 +1,133 @@
+mod backup;
+mod cli;
+mod engine;
+mod output;
+mod rule;
+mod server;
+mod system;
+mod transfer;
+mod users;
+
+use anyhow::{bail, Result};
+use clap::Parser;
+use colored::Colorize;
+
+use cli::{Cli, Commands};
+
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+    let os_name = system::detect_os();
+    let os_version = system::detect_os_version();
+
+    output::print_banner(&os_name, &os_version);
+
+    match cli.command {
+        Commands::Audit { rule, ignore_os } => {
+            let rules = filter_rules(rule::load_rules(&cli.rules_dir)?, rule.as_deref())?;
+            let results: Vec<_> = rules
+                .iter()
+                .map(|r| engine::audit_rule(r, &os_name, ignore_os))
+                .collect();
+            output::print_audit_table(&results);
+        }
+
+        Commands::Apply {
+            rule,
+            dry_run,
+            ignore_os,
+            skip_root_check,
+        } => {
+            if !dry_run {
+                system::ensure_root(skip_root_check)?;
+            }
+
+            let rules = filter_rules(rule::load_rules(&cli.rules_dir)?, rule.as_deref())?;
+            let results: Vec<_> = rules
+                .iter()
+                .map(|r| engine::apply_rule(r, &os_name, ignore_os, dry_run, &cli.backup_dir))
+                .collect();
+            output::print_apply_table(&results, dry_run);
+        }
+
+        Commands::Rollback {
+            list,
+            id,
+            latest,
+            skip_root_check,
+        } => {
+            let records = backup::load_manifest(&cli.backup_dir)?;
+
+            if list || (id.is_none() && !latest) {
+                output::print_backups_table(&records);
+                if !records.is_empty() && !list {
+                    println!(
+                        "Run {} or {} to restore a backup.\n",
+                        "bastion rollback --latest".cyan(),
+                        "bastion rollback --id <BACKUP_ID>".cyan()
+                    );
+                }
+                return Ok(());
+            }
+
+            system::ensure_root(skip_root_check)?;
+
+            let target = if latest {
+                records
+                    .last()
+                    .ok_or_else(|| anyhow::anyhow!("No backups available to restore."))?
+            } else {
+                let target_id = id.as_deref().unwrap();
+                records
+                    .iter()
+                    .find(|r| r.id == target_id)
+                    .ok_or_else(|| anyhow::anyhow!("Backup ID '{}' not found.", target_id))?
+            };
+
+            backup::restore_backup(target)?;
+            println!(
+                "{} Restored '{}' from '{}' (backup ID: {})\n",
+                "✓".green().bold(),
+                target.original_path.bold(),
+                target.backup_path,
+                target.id.cyan()
+            );
+        }
+
+        Commands::Ui {
+            bind,
+            port,
+            token,
+            allowlist_file,
+            skip_root_check,
+        } => {
+            let rt = tokio::runtime::Runtime::new()?;
+            rt.block_on(server::start_ui_server(
+                bind,
+                port,
+                cli.rules_dir,
+                cli.backup_dir,
+                allowlist_file,
+                token,
+                skip_root_check,
+            ))?;
+        }
+    }
+
+    Ok(())
+}
+
+fn filter_rules(rules: Vec<rule::Rule>, rule_id: Option<&str>) -> Result<Vec<rule::Rule>> {
+    match rule_id {
+        Some(id) => {
+            let matched: Vec<_> = rules
+                .into_iter()
+                .filter(|r| r.id.eq_ignore_ascii_case(id))
+                .collect();
+            if matched.is_empty() {
+                bail!("No rule found with ID '{}'", id);
+            }
+            Ok(matched)
+        }
+        None => Ok(rules),
+    }
+}

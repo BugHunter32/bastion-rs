@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bastion-RS Security Console</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f17;
+      --surface: #121826;
+      --surface-2: #192235;
+      --border: #26324a;
+      --text: #e6edf7;
+      --muted: #8fa1be;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --radius: 10px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Login Gate */
+    #auth-gate {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 32px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+    }
+    .auth-card h1 { margin: 0 0 6px; font-size: 1.4rem; }
+    .auth-card p { margin: 0 0 20px; color: var(--muted); font-size: 0.92rem; }
+
+    /* Layout */
+    #app { display: none; min-height: 100vh; }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 15, 23, 0.9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-title { font-weight: 700; font-size: 1.1rem; letter-spacing: 0.02em; }
+    .host-meta { font-size: 0.85rem; color: var(--muted); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+    nav.tabs {
+      display: flex;
+      gap: 6px;
+      padding: 12px 24px 0;
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      background: var(--surface);
+    }
+    nav.tabs button {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      padding: 10px 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      border-radius: 6px 6px 0 0;
+    }
+    nav.tabs button:hover { color: var(--text); background: rgba(255, 255, 255, 0.03); }
+    nav.tabs button.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    /* Dual-Pane FTP Layout */
+    .ftp-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+    }
+    .ftp-pane {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      min-height: 460px;
+    }
+    .drop-area {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+      background: var(--bg);
+      cursor: pointer;
+      margin-bottom: 12px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .drop-area.drag { border-color: var(--accent); color: var(--text); }
+
+    main {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* Cards & Stats */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+    .stat-label { font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-value { font-size: 1.7rem; font-weight: 700; margin-top: 4px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .card-header h2 { margin: 0; font-size: 1.08rem; }
+
+    /* Buttons & Inputs */
+    .btn-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 14px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #05131f; border-color: var(--accent); }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.25); }
+    .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+    input[type="text"], input[type="password"], select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 11px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    textarea { font-family: var(--mono); font-size: 0.83rem; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    .field { margin-bottom: 12px; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; cursor: pointer; }
+    .checkbox-row input { width: auto; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td {
+      text-align: left;
+      padding: 11px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      color: var(--muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: rgba(255, 255, 255, 0.02);
+    }
+    tr:last-child td { border-bottom: none; }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+    .badge-pass { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .badge-fail { background: rgba(239, 68, 68, 0.16); color: #fca5a5; }
+    .badge-warn { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
+    .badge-info { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+    .badge-muted { background: rgba(143, 161, 190, 0.16); color: var(--muted); }
+    .mono { font-family: var(--mono); font-size: 0.82rem; }
+
+    /* Permission Matrix */
+    .perm-matrix {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .perm-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .perm-box h4 { margin: 0 0 8px; font-size: 0.84rem; color: var(--accent); }
+
+    /* Dialogs */
+    dialog {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      width: min(560px, calc(100vw - 32px));
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    dialog::backdrop { background: rgba(4, 7, 13, 0.75); backdrop-filter: blur(3px); }
+    dialog h3 { margin: 0 0 14px; font-size: 1.1rem; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 50;
+      max-width: 420px;
+      padding: 12px 16px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.88rem;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+      display: none;
+    }
+    #toast.ok { border-color: rgba(34, 197, 94, 0.6); }
+    #toast.err { border-color: rgba(239, 68, 68, 0.7); color: #fecaca; }
+
+    pre.yaml-preview {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      margin: 8px 0 0;
+    }
+  </style>
+</head>
+<body>
+  <!-- Auth Gate -->
+  <section id="auth-gate">
+    <form class="auth-card" id="auth-form">
+      <h1>🛡️ Bastion-RS Console</h1>
+      <p>Enter the access token printed in your server terminal to unlock hardening, rule management, and Linux user controls.</p>
+      <div class="field">
+        <label for="token-input">Access Token</label>
+        <input id="token-input" type="password" autocomplete="off" placeholder="Paste token from bastion ui..." required />
+      </div>
+      <div id="auth-error" style="color:#fca5a5;font-size:0.85rem;margin-bottom:12px;display:none;"></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Unlock Console</button>
+    </form>
+  </section>
+
+  <!-- Main App -->
+  <div id="app">
+    <header>
+      <div class="brand">
+        <span style="font-size:1.35rem;">🛡️</span>
+        <div>
+          <div class="brand-title">BASTION-RS</div>
+          <div class="host-meta" id="host-meta">Connecting...</div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <span id="root-badge"></span>
+        <button class="btn btn-sm" id="btn-refresh-all">Refresh</button>
+        <button class="btn btn-sm btn-danger" id="btn-logout">Lock</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="active" data-tab="audit" role="tab">Audit &amp; Harden</button>
+      <button data-tab="rules" role="tab">Rules &amp; Builder</button>
+      <button data-tab="users" role="tab">Users &amp; Groups</button>
+      <button data-tab="permissions" role="tab">Folder Permissions</button>
+      <button data-tab="ftp" role="tab">File Transfer (FTP)</button>
+      <button data-tab="drops" role="tab">Release Drops</button>
+      <button data-tab="backups" role="tab">Backups &amp; Activity</button>
+    </nav>
+
+    <main>
+      <!-- TAB 1: AUDIT -->
+      <section class="panel active" id="panel-audit">
+        <div class="stats" id="overview-stats"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Security Hardening Audit</h2>
+            <div class="btn-row">
+              <button class="btn" id="btn-run-audit">Re-Run Audit</button>
+              <button class="btn" id="btn-dry-run-all">Dry-Run All</button>
+              <button class="btn btn-primary" id="btn-apply-all">Apply All Failing</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Rule</th>
+                  <th>Category</th>
+                  <th>Severity</th>
+                  <th>Status</th>
+                  <th>Details</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: RULES & BUILDER -->
+      <section class="panel" id="panel-rules">
+        <div class="card">
+          <div class="card-header">
+            <h2>Add New Hardening Rule</h2>
+            <div class="btn-row">
+              <button class="btn btn-sm" id="btn-sync-yaml">Generate YAML from Form</button>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div>
+              <label for="r-id">Rule ID</label>
+              <input id="r-id" type="text" placeholder="e.g. NGINX-001" />
+            </div>
+            <div>
+              <label for="r-name">Rule Name</label>
+              <input id="r-name" type="text" placeholder="e.g. Hide Nginx Server Tokens" />
+            </div>
+            <div>
+              <label for="r-category">Category</label>
+              <input id="r-category" type="text" value="Custom" />
+            </div>
+            <div>
+              <label for="r-severity">Severity</label>
+              <select id="r-severity">
+                <option value="Critical">Critical</option>
+                <option value="High" selected>High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label for="r-desc">Description</label>
+            <input id="r-desc" type="text" placeholder="What security risk does this rule prevent?" />
+          </div>
+          <div class="form-grid">
+            <div>
+              <label for="r-check-type">Check Type</label>
+              <select id="r-check-type">
+                <option value="file_contains">file_contains</option>
+                <option value="command">command</option>
+              </select>
+            </div>
+            <div>
+              <label for="r-path">Target File Path (or Command)</label>
+              <input id="r-path" type="text" placeholder="/etc/nginx/nginx.conf or command" />
+            </div>
+            <div>
+              <label for="r-expect">Expected Text (expect_present / expect_contains)</label>
+              <input id="r-expect" type="text" placeholder="server_tokens off;" />
+            </div>
+            <div>
+              <label for="r-restart">Restart Service (optional)</label>
+              <input id="r-restart" type="text" placeholder="nginx" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="r-yaml">YAML Rule Definition (editable — validated by Bastion engine before saving)</label>
+            <textarea id="r-yaml" rows="12" placeholder="Click 'Generate YAML from Form' or paste any valid Bastion YAML rule..."></textarea>
+          </div>
+          <button class="btn btn-primary" id="btn-save-rule">Save Rule to Server</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Installed YAML Rules</h2>
+            <button class="btn btn-sm" id="btn-reload-rules">Reload</button>
+          </div>
+          <div id="rules-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: USERS & SUDO -->
+      <section class="panel" id="panel-users">
+        <div class="card">
+          <div class="card-header">
+            <h2>Linux Users &amp; Access Rights</h2>
+            <div class="btn-row">
+              <button class="btn btn-sm" id="btn-reload-users">Reload</button>
+              <button class="btn btn-primary" id="btn-open-create-user">+ Create User</button>
+            </div>
+          </div>
+          <div id="ui-access-banner" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:0.84rem;color:var(--muted);">
+            Loading Bastion UI access allowlist...
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Username</th>
+                  <th>UID</th>
+                  <th>Home</th>
+                  <th>Groups</th>
+                  <th>Sudo Rights</th>
+                  <th>Bastion UI</th>
+                  <th>SSH Keys</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Linux User Groups</h2>
+            <div class="btn-row">
+              <input id="new-group-name" type="text" placeholder="New group (e.g. devops)" style="width:200px;" />
+              <button class="btn btn-primary btn-sm" id="btn-create-group">+ Create Group</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Group Name</th>
+                  <th>GID</th>
+                  <th>Members</th>
+                  <th>Manage Members</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="groups-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: FOLDER PERMISSIONS & USER ACCESS EXPLORER -->
+      <section class="panel" id="panel-permissions">
+        <div class="card">
+          <div class="card-header">
+            <h2>User File &amp; Folder Access Explorer</h2>
+            <div class="btn-row">
+              <label for="browse-user" style="margin:0;align-self:center;">Inspect as User:</label>
+              <select id="browse-user" style="width:auto;min-width:170px;"></select>
+              <select id="browse-filter" style="width:auto;">
+                <option value="all">Show: All Items</option>
+                <option value="readable">Show: Readable by User</option>
+                <option value="writable">Show: Writable by User</option>
+                <option value="none">Show: No Access</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="user-rights-banner" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:0.86rem;">
+            Select a user to inspect their effective rights and accessible files.
+          </div>
+
+          <div class="btn-row" style="margin-bottom:12px;">
+            <span style="font-size:0.8rem;color:var(--muted);">Quick Jump:</span>
+            <button class="btn btn-sm" onclick="browseDir('/')">/</button>
+            <button class="btn btn-sm" id="btn-jump-home">User Home</button>
+            <button class="btn btn-sm" onclick="browseDir('/opt')">/opt</button>
+            <button class="btn btn-sm" onclick="browseDir('/var')">/var</button>
+            <button class="btn btn-sm" onclick="browseDir('/etc')">/etc</button>
+            <button class="btn btn-sm" onclick="browseDir('/home')">/home</button>
+            <button class="btn btn-sm" onclick="browseDir('/tmp')">/tmp</button>
+          </div>
+
+          <div class="form-grid" style="align-items:end;margin-bottom:12px;">
+            <div style="grid-column: span 2;">
+              <label for="perm-path">Current Directory / Path on Server</label>
+              <input id="perm-path" type="text" placeholder="/opt or /home/moksh" value="/" />
+            </div>
+            <div class="btn-row">
+              <button class="btn" id="btn-browse-up" title="Go to parent directory">↑ Up</button>
+              <button class="btn btn-primary" id="btn-browse-go">Browse</button>
+              <button class="btn" id="btn-inspect-path">Edit This Path</button>
+            </div>
+          </div>
+
+          <div class="table-wrap" style="max-height:460px;overflow-y:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Owner : Group</th>
+                  <th>Mode</th>
+                  <th id="col-user-rights">User Access</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="browse-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="perm-editor" style="display:none;">
+          <div class="card-header">
+            <h2 id="perm-editor-title">Edit Permissions</h2>
+            <button class="btn btn-sm" onclick="document.getElementById('perm-editor').style.display='none'">Close</button>
+          </div>
+          <input id="perm-edit-path" type="hidden" />
+          <div class="form-grid">
+            <div>
+              <label for="perm-owner">Owner (User)</label>
+              <input id="perm-owner" type="text" />
+            </div>
+            <div>
+              <label for="perm-group">Group</label>
+              <input id="perm-group" type="text" />
+            </div>
+            <div>
+              <label for="perm-octal">Octal Mode</label>
+              <input id="perm-octal" type="text" class="mono" maxlength="4" />
+            </div>
+          </div>
+
+          <div class="perm-matrix">
+            <div class="perm-box">
+              <h4>Owner</h4>
+              <label class="checkbox-row"><input type="checkbox" id="p-or" /> Read (4)</label>
+              <label class="checkbox-row"><input type="checkbox" id="p-ow" /> Write (2)</label>
+              <label class="checkbox-row"><input type="checkbox" id="p-ox" /> Execute (1)</label>
+            </div>
+            <div class="perm-box">
+              <h4>Group</h4>
+              <label class="checkbox-row"><input type="checkbox" id="p-gr" /> Read (4)</label>
+              <label class="checkbox-row"><input type="checkbox" id="p-gw" /> Write (2)</label>
+              <label class="checkbox-row"><input type="checkbox" id="p-gx" /> Execute (1)</label>
+            </div>
+            <div class="perm-box">
+              <h4>Others</h4>
+              <label class="checkbox-row"><input type="checkbox" id="p-tr" /> Read (4)</label>
+              <label class="checkbox-row"><input type="checkbox" id="p-tw" /> Write (2)</label>
+              <label class="checkbox-row"><input type="checkbox" id="p-tx" /> Execute (1)</label>
+            </div>
+          </div>
+
+          <div class="btn-row" style="justify-content:space-between;margin-top:14px;">
+            <label class="checkbox-row"><input type="checkbox" id="perm-recursive" /> Apply recursively (folders &amp; contents)</label>
+            <button class="btn btn-primary" id="btn-save-perms">Apply Permissions</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: DUAL-PANE FILE TRANSFER (FTP) -->
+      <section class="panel" id="panel-ftp">
+        <div class="ftp-grid">
+          <!-- LEFT: LOCAL COMPUTER -->
+          <div class="ftp-pane">
+            <div class="card-header">
+              <h2>💻 Local System (Your Computer)</h2>
+              <div class="btn-row">
+                <button class="btn btn-sm" id="btn-ftp-pick-files">+ Files</button>
+                <button class="btn btn-sm" id="btn-ftp-pick-folder">+ Folder</button>
+                <button class="btn btn-sm btn-danger" id="btn-ftp-clear-local">Clear</button>
+              </div>
+            </div>
+            <div class="drop-area" id="ftp-local-drop">
+              Drag &amp; drop local files here or click <strong>+ Files / + Folder</strong>
+              <input type="file" id="ftp-file-input" multiple style="display:none;" />
+              <input type="file" id="ftp-folder-input" webkitdirectory multiple style="display:none;" />
+            </div>
+            <div class="table-wrap" style="flex:1;max-height:300px;overflow-y:auto;">
+              <table>
+                <thead>
+                  <tr><th>Local File</th><th>Size</th><th></th></tr>
+                </thead>
+                <tbody id="ftp-local-tbody">
+                  <tr><td colspan="3" style="color:var(--muted);">No local files selected yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="margin-top:12px;">
+              <button class="btn btn-primary" id="btn-ftp-upload-all" style="width:100%;" disabled>Upload to Server →</button>
+            </div>
+          </div>
+
+          <!-- RIGHT: REMOTE SERVER -->
+          <div class="ftp-pane">
+            <div class="card-header">
+              <h2>🖥️ Remote Server</h2>
+              <div class="btn-row">
+                <button class="btn btn-sm" id="btn-ftp-mkdir">+ New Folder</button>
+                <button class="btn btn-sm" id="btn-ftp-share-dir">🔗 Share Release Link</button>
+              </div>
+            </div>
+            <div class="btn-row" style="margin-bottom:10px;">
+              <button class="btn btn-sm" id="btn-ftp-up">↑ Up</button>
+              <input id="ftp-server-path" type="text" value="/var/www" style="flex:1;min-width:160px;" />
+              <button class="btn btn-sm btn-primary" id="btn-ftp-go">Go</button>
+            </div>
+            <div class="table-wrap" style="flex:1;max-height:340px;overflow-y:auto;">
+              <table>
+                <thead>
+                  <tr><th>Server File / Folder</th><th>Size</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="ftp-server-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: SHAREABLE RELEASE DROPS (DEVOPS CONFIRMATION) -->
+      <section class="panel" id="panel-drops">
+        <div class="card">
+          <div class="card-header">
+            <h2>Create Shareable Release Upload Link</h2>
+          </div>
+          <p style="margin:0 0 14px;color:var(--muted);font-size:0.86rem;">
+            Generate a restricted link for a developer or vendor to upload a release into a specific server folder. Once they click <strong>Confirm Release Ready</strong>, it turns green here so the DevOps team can begin deployment.
+          </p>
+          <div class="form-grid">
+            <div>
+              <label for="drop-label">Release Name / Label</label>
+              <input id="drop-label" type="text" placeholder="e.g. app.chairshare v2.4" />
+            </div>
+            <div>
+              <label for="drop-target-dir">Target Server Folder</label>
+              <input id="drop-target-dir" type="text" placeholder="/var/www/releases/v2.4" value="/var/www/releases" />
+            </div>
+            <div>
+              <label for="drop-hours">Link Expiry (Hours)</label>
+              <select id="drop-hours">
+                <option value="1">1 Hour</option>
+                <option value="6">6 Hours</option>
+                <option value="24" selected>24 Hours</option>
+                <option value="72">3 Days</option>
+                <option value="168">7 Days</option>
+              </select>
+            </div>
+            <div>
+              <label for="drop-base-url">Public Server Base URL (optional)</label>
+              <input id="drop-base-url" type="text" placeholder="Defaults to current browser origin" />
+            </div>
+          </div>
+          <button class="btn btn-primary" id="btn-create-drop">🔗 Generate Shareable Release Link</button>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Release Drops &amp; DevOps Confirmation Queue</h2>
+            <button class="btn btn-sm" id="btn-reload-drops">Refresh Queue</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Release</th>
+                  <th>Target Folder</th>
+                  <th>Status</th>
+                  <th>Uploaded Files &amp; Confirmation</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="drops-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: BACKUPS & ACTIVITY -->
+      <section class="panel" id="panel-backups">
+        <div class="card">
+          <div class="card-header">
+            <h2>Configuration Backups &amp; Rollback</h2>
+            <button class="btn btn-sm" id="btn-reload-backups">Reload</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Backup ID</th>
+                  <th>Rule</th>
+                  <th>Original File</th>
+                  <th>Timestamp</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="backups-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Session Activity Log</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time (UTC)</th>
+                  <th>Category</th>
+                  <th>Action</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="activity-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Create User Dialog -->
+  <dialog id="dlg-create-user">
+    <h3>Create Linux User</h3>
+    <form id="form-create-user">
+      <div class="field">
+        <label for="u-name">Username</label>
+        <input id="u-name" type="text" placeholder="e.g. deploy" required />
+      </div>
+      <div class="field">
+        <label for="u-pass">Password (optional if using SSH keys only)</label>
+        <input id="u-pass" type="password" placeholder="Leave blank for key-only login" />
+      </div>
+      <div class="field">
+        <label for="u-groups">Additional Groups (comma-separated, optional)</label>
+        <input id="u-groups" type="text" placeholder="e.g. www-data, docker" />
+      </div>
+      <div class="field">
+        <label for="u-key">SSH Public Key (optional)</label>
+        <textarea id="u-key" rows="3" placeholder="ssh-ed25519 AAAA..."></textarea>
+      </div>
+      <div class="field">
+        <label class="checkbox-row"><input id="u-sudo" type="checkbox" /> Grant admin (`sudo`) privileges</label>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;margin-top:16px;">
+        <button type="button" class="btn" onclick="document.getElementById('dlg-create-user').close()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create User</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- SSH Keys Dialog -->
+  <dialog id="dlg-ssh-keys" style="width:min(820px, calc(100vw - 32px));max-height:88vh;">
+    <h3 id="dlg-keys-title">SSH Keys</h3>
+    <div id="ssh-keys-list" style="margin-bottom:16px;max-height:48vh;overflow-y:auto;padding-right:4px;"></div>
+    <form id="form-add-key">
+      <div class="field">
+        <label for="new-ssh-key">Add SSH Public Key</label>
+        <textarea id="new-ssh-key" rows="3" placeholder="ssh-ed25519 AAAA..." required></textarea>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn" onclick="document.getElementById('dlg-ssh-keys').close()">Close</button>
+        <button type="submit" class="btn btn-primary">Add Key</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const TOKEN_KEY = 'bastion_ui_token';
+    let token = sessionStorage.getItem(TOKEN_KEY) || '';
+    let activeKeyUser = '';
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    let toastTimer;
+    function toast(msg, isError = false) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.className = isError ? 'err' : 'ok';
+      el.style.display = 'block';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = 'none'; }, 4200);
+    }
+
+    async function api(path, options = {}) {
+      const headers = { 'X-Bastion-Token': token, ...(options.headers || {}) };
+      if (options.body && !headers['Content-Type']) {
+        headers['Content-Type'] = 'application/json';
+      }
+      const res = await fetch(path, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || `Request failed (${res.status})`);
+      }
+      return data;
+    }
+
+    // Light dismiss for <dialog> on backdrop click
+    document.querySelectorAll('dialog').forEach((dlg) => {
+      dlg.addEventListener('click', (e) => {
+        if (e.target === dlg) dlg.close();
+      });
+    });
+
+    // Auth
+    async function tryUnlock(candidate) {
+      token = candidate.trim();
+      const res = await api('/api/auth/verify');
+      sessionStorage.setItem(TOKEN_KEY, token);
+      document.getElementById('auth-gate').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      await refreshAll();
+      return res;
+    }
+
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('auth-error');
+      errEl.style.display = 'none';
+      try {
+        await tryUnlock(document.getElementById('token-input').value);
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.style.display = 'block';
+      }
+    });
+
+    document.getElementById('btn-logout').addEventListener('click', () => {
+      sessionStorage.removeItem(TOKEN_KEY);
+      token = '';
+      document.getElementById('app').style.display = 'none';
+      document.getElementById('auth-gate').style.display = 'flex';
+      document.getElementById('token-input').value = '';
+    });
+
+    // Tabs
+    document.querySelectorAll('nav.tabs button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    // Loaders
+    async function loadOverview() {
+      const ov = await api('/api/overview');
+      document.getElementById('host-meta').innerHTML =
+        `<span>v${esc(ov.version)}</span><span>•</span><span>${esc(ov.hostname)}</span><span>•</span><span>${esc(ov.os_name)} ${esc(ov.os_version)}</span>`;
+      document.getElementById('root-badge').innerHTML = ov.is_root
+        ? '<span class="badge badge-pass">ROOT MODE</span>'
+        : '<span class="badge badge-warn">READ-ONLY (run with sudo)</span>';
+
+      document.getElementById('overview-stats').innerHTML = `
+        <div class="stat-card"><div class="stat-label">Security Score</div><div class="stat-value" style="color:${ov.failed === 0 ? 'var(--green)' : 'var(--amber)'}">${ov.passed}/${ov.passed + ov.failed}</div></div>
+        <div class="stat-card"><div class="stat-label">Passed Rules</div><div class="stat-value" style="color:var(--green)">${ov.passed}</div></div>
+        <div class="stat-card"><div class="stat-label">Failing Rules</div><div class="stat-value" style="color:${ov.failed > 0 ? 'var(--red)' : 'var(--muted)'}">${ov.failed}</div></div>
+        <div class="stat-card"><div class="stat-label">Linux Users</div><div class="stat-value">${ov.users_count}</div></div>
+        <div class="stat-card"><div class="stat-label">Saved Backups</div><div class="stat-value">${ov.backups_count}</div></div>
+      `;
+    }
+
+    async function loadAudit() {
+      const data = await api('/api/audit');
+      const tbody = document.getElementById('audit-tbody');
+      tbody.innerHTML = data.results.map((r) => {
+        const stBadge = r.status === 'PASS' ? 'badge-pass' : r.status === 'SKIPPED' ? 'badge-warn' : 'badge-fail';
+        const sevBadge = r.rule.severity.toLowerCase() === 'critical' ? 'badge-fail' : r.rule.severity.toLowerCase() === 'high' ? 'badge-warn' : 'badge-info';
+        return `<tr>
+          <td class="mono">${esc(r.rule.id)}</td>
+          <td><strong>${esc(r.rule.name)}</strong><div style="font-size:0.78rem;color:var(--muted)">${esc(r.rule.description)}</div></td>
+          <td>${esc(r.rule.category)}</td>
+          <td><span class="badge ${sevBadge}">${esc(r.rule.severity)}</span></td>
+          <td><span class="badge ${stBadge}">${esc(r.status)}</span></td>
+          <td class="mono" style="max-width:300px;word-break:break-word;">${esc(r.detail)}</td>
+          <td>
+            <div class="btn-row">
+              <button class="btn btn-sm" onclick="applyRules('${esc(r.rule.id)}', true)">Dry-Run</button>
+              <button class="btn btn-sm btn-primary" ${r.status === 'PASS' ? 'disabled' : ''} onclick="applyRules('${esc(r.rule.id)}', false)">Apply</button>
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function applyRules(ruleId, dryRun) {
+      if (!dryRun) {
+        const target = ruleId ? `rule ${ruleId}` : 'ALL failing rules';
+        if (!confirm(`Apply ${target} on this server? Automatic backups will be created before modifying files.`)) return;
+      }
+      try {
+        const res = await api('/api/apply', {
+          method: 'POST',
+          body: JSON.stringify({ rule_id: ruleId || null, dry_run: dryRun })
+        });
+        const summary = res.results.map((r) => `${r.rule.id}: ${r.status} (${r.detail})`).join(' | ');
+        toast(summary);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function loadRules() {
+      const data = await api('/api/rules');
+      const container = document.getElementById('rules-list');
+      if (!data.rules.length) {
+        container.innerHTML = '<p style="color:var(--muted)">No YAML rules found.</p>';
+        return;
+      }
+      container.innerHTML = data.rules.map((item) => `
+        <details style="border:1px solid var(--border);border-radius:8px;padding:12px 14px;margin-bottom:10px;background:var(--bg);">
+          <summary style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <span><strong class="mono">${esc(item.rule.id)}</strong> — ${esc(item.rule.name)} <span class="badge badge-muted">${esc(item.filename)}</span></span>
+            <button class="btn btn-sm btn-danger" onclick="event.preventDefault();deleteRule('${esc(item.rule.id)}')">Delete</button>
+          </summary>
+          <pre class="yaml-preview">${esc(item.raw_yaml)}</pre>
+        </details>
+      `).join('');
+    }
+
+    function generateYamlFromForm() {
+      const id = document.getElementById('r-id').value.trim() || 'CUSTOM-001';
+      const name = document.getElementById('r-name').value.trim() || 'Custom Hardening Rule';
+      const desc = document.getElementById('r-desc').value.trim() || 'Custom security rule created via Bastion UI.';
+      const cat = document.getElementById('r-category').value.trim() || 'Custom';
+      const sev = document.getElementById('r-severity').value;
+      const checkType = document.getElementById('r-check-type').value;
+      const pathOrCmd = document.getElementById('r-path').value.trim() || '/etc/example.conf';
+      const expect = document.getElementById('r-expect').value.trim() || 'secure = true';
+      const restart = document.getElementById('r-restart').value.trim();
+
+      let yaml = `id: "${id}"\nname: "${name}"\ndescription: "${desc}"\ncategory: "${cat}"\nos_targets: ["Ubuntu", "Debian"]\nseverity: "${sev}"\n\n`;
+      if (checkType === 'file_contains') {
+        yaml += `check:\n  type: "file_contains"\n  path: "${pathOrCmd}"\n  expect_present: "${expect}"\n\napply:\n  type: "file_ensure_line"\n  path: "${pathOrCmd}"\n  line: "${expect}"\n`;
+      } else {
+        yaml += `check:\n  type: "command"\n  command: "${pathOrCmd}"\n  expect_contains: "${expect}"\n\napply:\n  type: "command"\n  command: "${pathOrCmd}"\n`;
+      }
+      if (restart) yaml += `  restart_service: "${restart}"\n`;
+      document.getElementById('r-yaml').value = yaml;
+    }
+
+    async function deleteRule(id) {
+      if (!confirm(`Delete rule ${id}?`)) return;
+      try {
+        await api(`/api/rules/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        toast(`Deleted rule ${id}`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // Users & Sudo
+    let cachedUsers = [];
+    let lastBrowseData = null;
+
+    function switchTab(tabName) {
+      document.querySelectorAll('nav.tabs button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.panel').forEach((p) => {
+        p.classList.toggle('active', p.id === 'panel-' + tabName);
+      });
+    }
+
+    function inspectUserAccess(username, homePath) {
+      const sel = document.getElementById('browse-user');
+      sel.value = username;
+      switchTab('permissions');
+      browseDir(homePath || '/');
+    }
+
+    async function loadUsers() {
+      const [data, uiAccess] = await Promise.all([api('/api/users'), api('/api/ui-access')]);
+      cachedUsers = data.users || [];
+      const allowedSet = new Set(uiAccess.allowed_users || []);
+
+      document.getElementById('ui-access-banner').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <strong style="color:var(--text);">Bastion UI Allowlist</strong>
+            (<code class="mono">${esc(uiAccess.allowlist_file)}</code>):
+            ${(uiAccess.allowed_users || []).map((u) => `<span class="badge badge-pass" style="margin:0 2px;">${esc(u)}</span>`).join('')}
+          </div>
+          <div>Current Operator: <strong style="color:var(--accent);">${esc(uiAccess.invoking_user)}</strong></div>
+        </div>
+      `;
+
+      const sel = document.getElementById('browse-user');
+      const prevUser = sel.value;
+      sel.innerHTML = cachedUsers.map((u) => `<option value="${esc(u.username)}">${esc(u.username)} (${u.uid === 0 ? 'root' : u.is_sudo ? 'sudo' : 'standard'})</option>`).join('');
+      if (prevUser && cachedUsers.some((u) => u.username === prevUser)) {
+        sel.value = prevUser;
+      } else {
+        const preferred = cachedUsers.find((u) => u.uid !== 0) || cachedUsers[0];
+        if (preferred) sel.value = preferred.username;
+      }
+
+      const tbody = document.getElementById('users-tbody');
+      tbody.innerHTML = cachedUsers.map((u) => {
+        const hasUi = allowedSet.has(u.username);
+        const isProtectedUi = u.uid === 0 || u.username === uiAccess.invoking_user;
+        return `
+        <tr>
+          <td><strong>${esc(u.username)}</strong></td>
+          <td class="mono">${u.uid}</td>
+          <td class="mono">${esc(u.home)}</td>
+          <td>${u.groups.map((g) => `<span class="badge badge-muted" style="margin:2px;">${esc(g)}</span>`).join('')}</td>
+          <td>${u.is_sudo ? '<span class="badge badge-pass">SUDO</span>' : '<span class="badge badge-muted">STANDARD</span>'}</td>
+          <td>${hasUi ? '<span class="badge badge-pass">ALLOWED</span>' : '<span class="badge badge-fail">BLOCKED</span>'}</td>
+          <td>
+            <button class="btn btn-sm" onclick="openKeysDialog('${esc(u.username)}')">${u.ssh_key_count} key(s)</button>
+          </td>
+          <td>
+            <div class="btn-row">
+              <button class="btn btn-sm" onclick="inspectUserAccess('${esc(u.username)}', '${esc(u.home)}')">Inspect Access</button>
+              ${!isProtectedUi ? `<button class="btn btn-sm" onclick="toggleUiAccess('${esc(u.username)}', ${!hasUi})">${hasUi ? 'Block UI' : 'Allow UI'}</button>` : ''}
+              ${u.uid !== 0 ? `<button class="btn btn-sm" onclick="toggleSudo('${esc(u.username)}', ${!u.is_sudo})">${u.is_sudo ? 'Revoke Sudo' : 'Grant Sudo'}</button>` : ''}
+              ${u.uid !== 0 ? `<button class="btn btn-sm btn-danger" onclick="deleteUser('${esc(u.username)}')">Delete</button>` : '<span style="color:var(--muted);font-size:0.78rem;">Protected</span>'}
+            </div>
+          </td>
+        </tr>
+      `;
+      }).join('');
+
+      if (!lastBrowseData && sel.value) {
+        browseDir(document.getElementById('perm-path').value || '/');
+      }
+    }
+
+    async function toggleUiAccess(username, allow) {
+      if (!confirm(`${allow ? 'Allow' : 'Block'} '${username}' from launching Bastion UI?`)) return;
+      try {
+        await api('/api/ui-access', {
+          method: 'POST',
+          body: JSON.stringify({ username, allow })
+        });
+        toast(`${allow ? 'Allowed' : 'Blocked'} Bastion UI access for ${username}`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function toggleSudo(username, enable) {
+      if (!confirm(`${enable ? 'Grant' : 'Revoke'} sudo admin rights for '${username}'?`)) return;
+      try {
+        await api(`/api/users/${encodeURIComponent(username)}/sudo`, {
+          method: 'POST',
+          body: JSON.stringify({ enable })
+        });
+        toast(`${enable ? 'Granted' : 'Revoked'} sudo for ${username}`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function deleteUser(username) {
+      if (!confirm(`Permanently delete Linux user '${username}' and their home directory?`)) return;
+      try {
+        await api(`/api/users/${encodeURIComponent(username)}`, { method: 'DELETE' });
+        toast(`Deleted user ${username}`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function openKeysDialog(username) {
+      activeKeyUser = username;
+      document.getElementById('dlg-keys-title').textContent = `SSH Keys for ${username}`;
+      await refreshKeysList();
+      document.getElementById('dlg-ssh-keys').showModal();
+    }
+
+    let activeKeyList = [];
+
+    async function refreshKeysList() {
+      const data = await api(`/api/users/${encodeURIComponent(activeKeyUser)}/keys`);
+      activeKeyList = data.keys || [];
+      const el = document.getElementById('ssh-keys-list');
+      if (!activeKeyList.length) {
+        el.innerHTML = '<p style="color:var(--muted);font-size:0.86rem;">No SSH public keys configured.</p>';
+        return;
+      }
+      el.innerHTML = activeKeyList.map((k, idx) => {
+        const parts = k.trim().split(/\s+/);
+        const keyType = parts[0] || 'ssh-key';
+        const comment = parts.length >= 3 ? parts.slice(2).join(' ') : 'No comment';
+        return `
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;">
+          <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+              <span class="badge badge-info">${esc(keyType)}</span>
+              <strong style="font-size:0.85rem;">${esc(comment)}</strong>
+              <span style="font-size:0.75rem;color:var(--muted);">#${idx + 1}</span>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" onclick="copySshKey(${idx})">Copy</button>
+              <button type="button" class="btn btn-sm btn-danger" onclick="removeSshKey(${idx})">Remove</button>
+            </div>
+          </div>
+          <code class="mono" style="display:block;white-space:pre-wrap;word-break:break-all;font-size:0.78rem;color:#cbd5e1;user-select:all;">${esc(k)}</code>
+        </div>
+      `;
+      }).join('');
+    }
+
+    async function copySshKey(idx) {
+      const key = activeKeyList[idx];
+      if (!key) return;
+      try {
+        await navigator.clipboard.writeText(key);
+        toast(`Copied SSH key #${idx + 1}`);
+      } catch {
+        toast('Select the key text to copy (clipboard unavailable).', true);
+      }
+    }
+
+    async function removeSshKey(idx) {
+      if (!confirm('Remove this SSH public key?')) return;
+      try {
+        await api(`/api/users/${encodeURIComponent(activeKeyUser)}/keys/${idx}`, { method: 'DELETE' });
+        toast('Removed SSH key');
+        await refreshKeysList();
+        await loadUsers();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // Folder Permissions & User Access Explorer
+    function computeOctal() {
+      const o = (document.getElementById('p-or').checked ? 4 : 0) + (document.getElementById('p-ow').checked ? 2 : 0) + (document.getElementById('p-ox').checked ? 1 : 0);
+      const g = (document.getElementById('p-gr').checked ? 4 : 0) + (document.getElementById('p-gw').checked ? 2 : 0) + (document.getElementById('p-gx').checked ? 1 : 0);
+      const t = (document.getElementById('p-tr').checked ? 4 : 0) + (document.getElementById('p-tw').checked ? 2 : 0) + (document.getElementById('p-tx').checked ? 1 : 0);
+      document.getElementById('perm-octal').value = `${o}${g}${t}`;
+    }
+
+    ['p-or','p-ow','p-ox','p-gr','p-gw','p-gx','p-tr','p-tw','p-tx'].forEach((id) => {
+      document.getElementById(id).addEventListener('change', computeOctal);
+    });
+
+    async function browseDir(targetPath) {
+      const username = document.getElementById('browse-user').value;
+      if (!username) return;
+      const dir = (targetPath || document.getElementById('perm-path').value || '/').trim();
+      try {
+        const data = await api(`/api/users/${encodeURIComponent(username)}/browse?path=${encodeURIComponent(dir)}`);
+        lastBrowseData = data;
+        document.getElementById('perm-path').value = data.current_path;
+        document.getElementById('btn-browse-up').disabled = !data.parent_path;
+        document.getElementById('col-user-rights').textContent = `Rights for ${data.user.username}`;
+
+        const roleBadge = data.user.uid === 0
+          ? '<span class="badge badge-fail">ROOT (UNRESTRICTED)</span>'
+          : data.user.is_sudo
+            ? '<span class="badge badge-warn">SUDO ADMIN (can elevate to root)</span>'
+            : '<span class="badge badge-info">STANDARD USER</span>';
+
+        document.getElementById('user-rights-banner').innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div>
+              <strong>${esc(data.user.username)}</strong> ${roleBadge}
+              <span style="color:var(--muted);margin-left:8px;">Home: <code class="mono">${esc(data.user.home)}</code></span>
+              <span style="color:var(--muted);margin-left:8px;">Groups: ${data.user.groups.map((g) => `<span class="badge badge-muted">${esc(g)}</span>`).join(' ')}</span>
+            </div>
+            <div class="mono" style="font-size:0.8rem;">
+              <span style="color:var(--text);">${data.total_count} items</span> ·
+              <span style="color:var(--accent);">${data.readable_count} readable</span> ·
+              <span style="color:var(--green);">${data.writable_count} writable</span>
+            </div>
+          </div>
+        `;
+        renderBrowseTable();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    function renderBrowseTable() {
+      if (!lastBrowseData) return;
+      const filter = document.getElementById('browse-filter').value;
+      const user = lastBrowseData.user.username;
+      const isRootUser = lastBrowseData.user.uid === 0;
+      const rows = lastBrowseData.entries.filter((e) => {
+        if (filter === 'readable') return e.can_read;
+        if (filter === 'writable') return e.can_write;
+        if (filter === 'none') return !e.can_read && !e.can_write && !e.can_exec;
+        return true;
+      });
+
+      const tbody = document.getElementById('browse-tbody');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted)">No items match this filter in this directory.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map((e) => {
+        const icon = e.is_dir ? '📁' : '📄';
+        const nameCell = e.is_dir
+          ? `<a href="#" style="color:var(--accent);text-decoration:none;font-weight:600;" onclick="event.preventDefault();browseDir('${esc(e.path)}')">${icon} ${esc(e.name)}/</a>`
+          : `<span>${icon} ${esc(e.name)}</span>`;
+
+        let accessBadge;
+        if (e.can_read && e.can_write) {
+          accessBadge = `<span class="badge badge-pass">R W ${e.can_exec ? 'X' : '-'}</span>`;
+        } else if (e.can_read) {
+          accessBadge = `<span class="badge badge-info">R - ${e.can_exec ? 'X' : '-'} (Read Only)</span>`;
+        } else if (e.can_write) {
+          accessBadge = `<span class="badge badge-warn">- W ${e.can_exec ? 'X' : '-'}</span>`;
+        } else {
+          accessBadge = `<span class="badge badge-fail">NO ACCESS</span>`;
+        }
+
+        const srcLabel = `<span style="font-size:0.75rem;color:var(--muted);margin-left:6px;">via ${esc(e.access_source)}</span>`;
+
+        return `<tr>
+          <td>${nameCell}</td>
+          <td class="mono">${esc(e.owner)}:${esc(e.group)}</td>
+          <td class="mono">${esc(e.mode_octal)}</td>
+          <td>${accessBadge}${srcLabel}</td>
+          <td>
+            <div class="btn-row">
+              <button class="btn btn-sm" onclick="inspectPath('${esc(e.path)}')">Edit Rights</button>
+              ${!isRootUser ? `<button class="btn btn-sm" onclick="grantUserAcl('${esc(user)}', '${esc(e.path)}', ${e.is_dir}, true)">Grant RW</button>` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function grantUserAcl(username, path, isDir, enableWrite) {
+      if (!confirm(`Grant '${username}' read+write ACL access on '${path}'?`)) return;
+      try {
+        const res = await api('/api/permissions/user-access', {
+          method: 'POST',
+          body: JSON.stringify({
+            username,
+            path,
+            read: true,
+            write: enableWrite,
+            exec: isDir,
+            recursive: false
+          })
+        });
+        toast(res.message);
+        await browseDir(lastBrowseData.current_path);
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function inspectPath(pathOverride) {
+      const p = (typeof pathOverride === 'string' ? pathOverride : document.getElementById('perm-path').value).trim();
+      if (!p) return;
+      try {
+        const data = await api(`/api/permissions?path=${encodeURIComponent(p)}`);
+        document.getElementById('perm-editor').style.display = 'block';
+        document.getElementById('perm-editor-title').textContent = `Edit Permissions: ${data.path}`;
+        document.getElementById('perm-edit-path').value = data.path;
+        document.getElementById('perm-owner').value = data.owner;
+        document.getElementById('perm-group').value = data.group;
+        document.getElementById('perm-octal').value = data.mode_octal;
+        document.getElementById('p-or').checked = data.owner_r;
+        document.getElementById('p-ow').checked = data.owner_w;
+        document.getElementById('p-ox').checked = data.owner_x;
+        document.getElementById('p-gr').checked = data.group_r;
+        document.getElementById('p-gw').checked = data.group_w;
+        document.getElementById('p-gx').checked = data.group_x;
+        document.getElementById('p-tr').checked = data.other_r;
+        document.getElementById('p-tw').checked = data.other_w;
+        document.getElementById('p-tx').checked = data.other_x;
+        document.getElementById('perm-editor').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // Backups & Activity
+    async function loadBackupsAndActivity() {
+      const [bData, aData] = await Promise.all([api('/api/backups'), api('/api/activity')]);
+      const bTbody = document.getElementById('backups-tbody');
+      bTbody.innerHTML = bData.backups.length
+        ? bData.backups.map((b) => `
+            <tr>
+              <td class="mono">${esc(b.id)}</td>
+              <td class="mono">${esc(b.rule_id)}</td>
+              <td class="mono">${esc(b.original_path)}</td>
+              <td class="mono">${esc(b.timestamp)}</td>
+              <td><button class="btn btn-sm" onclick="rollbackById('${esc(b.id)}')">Restore</button></td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="5" style="color:var(--muted)">No backups recorded yet.</td></tr>';
+
+      const aTbody = document.getElementById('activity-tbody');
+      aTbody.innerHTML = aData.activity.map((a) => `
+        <tr>
+          <td class="mono">${esc(a.timestamp)}</td>
+          <td><span class="badge badge-info">${esc(a.category)}</span></td>
+          <td><strong>${esc(a.action)}</strong></td>
+          <td class="mono">${esc(a.detail)}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function rollbackById(id) {
+      if (!confirm(`Restore backup ${id}?`)) return;
+      try {
+        await api('/api/rollback', { method: 'POST', body: JSON.stringify({ id }) });
+        toast(`Restored backup ${id}`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    function fmtBytes(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+      return (b / 1048576).toFixed(2) + ' MB';
+    }
+
+    // --- Groups Management ---
+    async function loadGroups() {
+      const data = await api('/api/groups');
+      const tbody = document.getElementById('groups-tbody');
+      const userOptions = cachedUsers
+        .map((u) => `<option value="${esc(u.username)}">${esc(u.username)}</option>`)
+        .join('');
+      const protectedGroups = new Set(['root', 'sudo', 'wheel', 'users', 'www-data', 'adm', 'docker']);
+
+      tbody.innerHTML = (data.groups || []).map((g) => `
+        <tr>
+          <td><strong>${esc(g.name)}</strong></td>
+          <td class="mono">${g.gid}</td>
+          <td>${g.members.length ? g.members.map((m) => `<span class="badge badge-info" style="margin:2px;">${esc(m)} <a href="#" style="color:#fca5a5;text-decoration:none;margin-left:4px;" title="Remove from group" onclick="event.preventDefault();updateGroupMember('${esc(g.name)}','${esc(m)}',false)">×</a></span>`).join('') : '<span style="color:var(--muted);font-size:0.8rem;">No members</span>'}</td>
+          <td>
+            <div class="btn-row">
+              <select id="grp-add-${esc(g.name)}" style="width:130px;padding:5px 8px;font-size:0.8rem;">${userOptions}</select>
+              <button class="btn btn-sm" onclick="addSelectedToGroup('${esc(g.name)}')">+ Add</button>
+            </div>
+          </td>
+          <td>
+            ${!protectedGroups.has(g.name) ? `<button class="btn btn-sm btn-danger" onclick="deleteGroup('${esc(g.name)}')">Delete</button>` : '<span style="color:var(--muted);font-size:0.78rem;">System</span>'}
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function addSelectedToGroup(groupName) {
+      const sel = document.getElementById('grp-add-' + groupName);
+      if (!sel || !sel.value) return;
+      await updateGroupMember(groupName, sel.value, true);
+    }
+
+    async function updateGroupMember(groupName, username, add) {
+      try {
+        await api(`/api/groups/${encodeURIComponent(groupName)}/member`, {
+          method: 'POST',
+          body: JSON.stringify({ username, add })
+        });
+        toast(`${add ? 'Added' : 'Removed'} '${username}' ${add ? 'to' : 'from'} group '${groupName}'`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function deleteGroup(name) {
+      if (!confirm(`Delete group '${name}'?`)) return;
+      try {
+        await api(`/api/groups/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        toast(`Deleted group '${name}'`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // --- Dual-Pane File Transfer (FTP) ---
+    let stagedLocalFiles = [];
+    let lastFtpListing = null;
+
+    function renderLocalFiles() {
+      const tbody = document.getElementById('ftp-local-tbody');
+      const btn = document.getElementById('btn-ftp-upload-all');
+      if (!stagedLocalFiles.length) {
+        tbody.innerHTML = '<tr><td colspan="3" style="color:var(--muted);">No local files selected yet.</td></tr>';
+        btn.disabled = true;
+        return;
+      }
+      btn.disabled = false;
+      btn.textContent = `Upload ${stagedLocalFiles.length} File(s) → Server →`;
+      tbody.innerHTML = stagedLocalFiles.map((f, idx) => `
+        <tr>
+          <td class="mono">📄 ${esc(f.name)}</td>
+          <td class="mono">${fmtBytes(f.size)}</td>
+          <td><button class="btn btn-sm btn-danger" onclick="removeStagedLocal(${idx})">×</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function addStagedFiles(fileList) {
+      for (const f of fileList) stagedLocalFiles.push(f);
+      renderLocalFiles();
+    }
+
+    function removeStagedLocal(idx) {
+      stagedLocalFiles.splice(idx, 1);
+      renderLocalFiles();
+    }
+
+    async function loadFtpServer(dirOverride) {
+      const dir = (typeof dirOverride === 'string' ? dirOverride : document.getElementById('ftp-server-path').value || '/').trim();
+      try {
+        const data = await api(`/api/files/list?path=${encodeURIComponent(dir)}`);
+        lastFtpListing = data;
+        document.getElementById('ftp-server-path').value = data.current_path;
+        document.getElementById('btn-ftp-up').disabled = !data.parent_path;
+        const tbody = document.getElementById('ftp-server-tbody');
+        if (!data.entries.length) {
+          tbody.innerHTML = '<tr><td colspan="3" style="color:var(--muted);">Empty folder.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = data.entries.map((e) => `
+          <tr>
+            <td>${e.is_dir
+              ? `<a href="#" style="color:var(--accent);text-decoration:none;font-weight:600;" onclick="event.preventDefault();loadFtpServer('${esc(e.path)}')">📁 ${esc(e.name)}/</a>`
+              : `<span class="mono">📄 ${esc(e.name)}</span>`}</td>
+            <td class="mono">${e.is_dir ? '-' : fmtBytes(e.size)}</td>
+            <td>
+              <div class="btn-row">
+                ${!e.is_dir ? `<button class="btn btn-sm" onclick="downloadServerFile('${esc(e.path)}', '${esc(e.name)}')">Download</button>` : ''}
+                <button class="btn btn-sm btn-danger" onclick="deleteServerPath('${esc(e.path)}')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        if (dir !== '/') loadFtpServer('/');
+        else toast(err.message, true);
+      }
+    }
+
+    async function downloadServerFile(path, name) {
+      try {
+        const res = await fetch(`/api/files/download?path=${encodeURIComponent(path)}`, {
+          headers: { 'X-Bastion-Token': token }
+        });
+        if (!res.ok) throw new Error('Download failed');
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = name;
+        a.click();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function deleteServerPath(path) {
+      if (!confirm(`Delete '${path}' on server?`)) return;
+      try {
+        await api('/api/files/delete', { method: 'POST', body: JSON.stringify({ path }) });
+        toast(`Deleted ${path}`);
+        await loadFtpServer(lastFtpListing ? lastFtpListing.current_path : '/');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // --- Release Drops (DevOps Confirmation Queue) ---
+    function getDropShareUrl(dropToken) {
+      const customBase = (document.getElementById('drop-base-url').value || '').trim().replace(/\/+$/, '');
+      const base = customBase || window.location.origin;
+      return `${base}/drop/${dropToken}`;
+    }
+
+    async function loadDrops() {
+      const data = await api('/api/drops');
+      const tbody = document.getElementById('drops-tbody');
+      if (!data.drops || !data.drops.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No shareable release links created yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.drops.map((d) => {
+        const stBadge = d.status === 'CONFIRMED'
+          ? '<span class="badge badge-pass">✓ CONFIRMED — READY FOR DEVOPS</span>'
+          : d.status === 'DEPLOYED'
+            ? '<span class="badge badge-info">DEPLOYED</span>'
+            : d.status === 'REVOKED'
+              ? '<span class="badge badge-fail">REVOKED</span>'
+              : '<span class="badge badge-warn">WAITING FOR UPLOAD</span>';
+
+        const filesHtml = d.uploaded_files && d.uploaded_files.length
+          ? d.uploaded_files.map((f) => `<div class="mono">📄 ${esc(f.name)} (${fmtBytes(f.size)})</div>`).join('')
+          : '<div style="color:var(--muted);font-size:0.8rem;">No files uploaded yet</div>';
+
+        const confirmMeta = d.uploader_name
+          ? `<div style="font-size:0.8rem;color:#86efac;margin-top:4px;">Confirmed by <strong>${esc(d.uploader_name)}</strong>${d.release_notes ? `: "${esc(d.release_notes)}"` : ''}</div>`
+          : '';
+
+        return `<tr>
+          <td><strong>${esc(d.label)}</strong><div style="font-size:0.76rem;color:var(--muted);">Expires: ${esc(d.expires_at)}</div></td>
+          <td class="mono">${esc(d.target_dir)}</td>
+          <td>${stBadge}</td>
+          <td>${filesHtml}${confirmMeta}</td>
+          <td>
+            <div class="btn-row">
+              <button class="btn btn-sm" onclick="copyDropLink('${esc(d.token)}')">Copy Link</button>
+              <a class="btn btn-sm" style="text-decoration:none;" href="/drop/${esc(d.token)}" target="_blank">Open Portal</a>
+              <button class="btn btn-sm" onclick="openFolderInFtp('${esc(d.target_dir)}')">Open in FTP</button>
+              ${d.status === 'CONFIRMED' ? `<button class="btn btn-sm btn-primary" onclick="setDropStatus('${esc(d.token)}','DEPLOYED')">Mark Deployed</button>` : ''}
+              ${d.status !== 'REVOKED' && d.status !== 'DEPLOYED' ? `<button class="btn btn-sm btn-danger" onclick="setDropStatus('${esc(d.token)}','REVOKED')">Revoke</button>` : ''}
+            </div>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function copyDropLink(dropToken) {
+      const url = getDropShareUrl(dropToken);
+      try {
+        await navigator.clipboard.writeText(url);
+        toast(`Copied release link: ${url}`);
+      } catch {
+        prompt('Copy this release upload link:', url);
+      }
+    }
+
+    function openFolderInFtp(dir) {
+      switchTab('ftp');
+      loadFtpServer(dir);
+    }
+
+    async function setDropStatus(dropToken, status) {
+      try {
+        await api(`/api/drops/${encodeURIComponent(dropToken)}/status`, {
+          method: 'POST',
+          body: JSON.stringify({ status })
+        });
+        toast(`Release status updated to ${status}`);
+        await loadDrops();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadOverview(), loadAudit(), loadRules(), loadUsers(), loadBackupsAndActivity(), loadDrops()]);
+      await loadGroups();
+      if (!lastFtpListing) await loadFtpServer(document.getElementById('ftp-server-path').value || '/var/www');
+    }
+
+    // Wire buttons
+    document.getElementById('btn-refresh-all').addEventListener('click', refreshAll);
+    document.getElementById('btn-run-audit').addEventListener('click', loadAudit);
+    document.getElementById('btn-dry-run-all').addEventListener('click', () => applyRules(null, true));
+    document.getElementById('btn-apply-all').addEventListener('click', () => applyRules(null, false));
+    document.getElementById('btn-sync-yaml').addEventListener('click', generateYamlFromForm);
+    document.getElementById('btn-reload-rules').addEventListener('click', loadRules);
+    document.getElementById('btn-reload-users').addEventListener('click', loadUsers);
+    document.getElementById('btn-reload-backups').addEventListener('click', loadBackupsAndActivity);
+    document.getElementById('btn-reload-drops').addEventListener('click', loadDrops);
+
+    document.getElementById('btn-create-group').addEventListener('click', async () => {
+      const input = document.getElementById('new-group-name');
+      const name = input.value.trim();
+      if (!name) return;
+      try {
+        await api('/api/groups', { method: 'POST', body: JSON.stringify({ name }) });
+        input.value = '';
+        toast(`Created group '${name}'`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    // FTP button wiring
+    const ftpDrop = document.getElementById('ftp-local-drop');
+    const ftpFileInput = document.getElementById('ftp-file-input');
+    const ftpFolderInput = document.getElementById('ftp-folder-input');
+    document.getElementById('btn-ftp-pick-files').addEventListener('click', () => ftpFileInput.click());
+    document.getElementById('btn-ftp-pick-folder').addEventListener('click', () => ftpFolderInput.click());
+    ftpFileInput.addEventListener('change', () => { addStagedFiles(ftpFileInput.files); ftpFileInput.value = ''; });
+    ftpFolderInput.addEventListener('change', () => { addStagedFiles(ftpFolderInput.files); ftpFolderInput.value = ''; });
+    document.getElementById('btn-ftp-clear-local').addEventListener('click', () => { stagedLocalFiles = []; renderLocalFiles(); });
+    ftpDrop.addEventListener('click', () => ftpFileInput.click());
+    ftpDrop.addEventListener('dragover', (e) => { e.preventDefault(); ftpDrop.classList.add('drag'); });
+    ftpDrop.addEventListener('dragleave', () => ftpDrop.classList.remove('drag'));
+    ftpDrop.addEventListener('drop', (e) => { e.preventDefault(); ftpDrop.classList.remove('drag'); addStagedFiles(e.dataTransfer.files); });
+
+    document.getElementById('btn-ftp-go').addEventListener('click', () => loadFtpServer());
+    document.getElementById('btn-ftp-up').addEventListener('click', () => {
+      if (lastFtpListing && lastFtpListing.parent_path) loadFtpServer(lastFtpListing.parent_path);
+    });
+    document.getElementById('ftp-server-path').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); loadFtpServer(); }
+    });
+    document.getElementById('btn-ftp-mkdir').addEventListener('click', async () => {
+      const base = (lastFtpListing ? lastFtpListing.current_path : '/tmp').replace(/\/+$/, '');
+      const name = prompt(`New folder name inside ${base}/:`);
+      if (!name || !name.trim()) return;
+      try {
+        await api('/api/files/mkdir', { method: 'POST', body: JSON.stringify({ path: `${base}/${name.trim()}` }) });
+        toast(`Created folder ${name.trim()}`);
+        await loadFtpServer(base || '/');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+    document.getElementById('btn-ftp-share-dir').addEventListener('click', () => {
+      const current = lastFtpListing ? lastFtpListing.current_path : '/var/www/releases';
+      document.getElementById('drop-target-dir').value = current;
+      switchTab('drops');
+    });
+    document.getElementById('btn-ftp-upload-all').addEventListener('click', async () => {
+      if (!stagedLocalFiles.length) return;
+      const targetDir = document.getElementById('ftp-server-path').value.trim();
+      const form = new FormData();
+      for (const f of stagedLocalFiles) form.append('file', f, f.name);
+      try {
+        const res = await fetch(`/api/files/upload?path=${encodeURIComponent(targetDir)}`, {
+          method: 'POST',
+          headers: { 'X-Bastion-Token': token },
+          body: form
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+        toast(`Uploaded ${data.uploaded.length} file(s) to ${targetDir}`);
+        stagedLocalFiles = [];
+        renderLocalFiles();
+        await loadFtpServer(targetDir);
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-create-drop').addEventListener('click', async () => {
+      const label = document.getElementById('drop-label').value.trim();
+      const target_dir = document.getElementById('drop-target-dir').value.trim();
+      const expires_hours = parseInt(document.getElementById('drop-hours').value, 10) || 24;
+      if (!label || !target_dir) { toast('Enter a release label and target folder.', true); return; }
+      try {
+        const drop = await api('/api/drops', {
+          method: 'POST',
+          body: JSON.stringify({ label, target_dir, expires_hours })
+        });
+        document.getElementById('drop-label').value = '';
+        const url = getDropShareUrl(drop.token);
+        toast(`Created release link! Share URL: ${url}`);
+        await loadDrops();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+    document.getElementById('btn-inspect-path').addEventListener('click', () => inspectPath());
+    document.getElementById('btn-browse-go').addEventListener('click', () => browseDir());
+    document.getElementById('btn-browse-up').addEventListener('click', () => {
+      if (lastBrowseData && lastBrowseData.parent_path) browseDir(lastBrowseData.parent_path);
+    });
+    document.getElementById('btn-jump-home').addEventListener('click', () => {
+      const uname = document.getElementById('browse-user').value;
+      const u = cachedUsers.find((x) => x.username === uname);
+      browseDir(u ? u.home : '/home');
+    });
+    document.getElementById('browse-user').addEventListener('change', () => browseDir());
+    document.getElementById('browse-filter').addEventListener('change', renderBrowseTable);
+    document.getElementById('perm-path').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); browseDir(); }
+    });
+
+    document.getElementById('btn-save-rule').addEventListener('click', async () => {
+      const yaml = document.getElementById('r-yaml').value.trim();
+      if (!yaml) { toast('Generate or enter YAML first.', true); return; }
+      try {
+        const saved = await api('/api/rules', { method: 'POST', body: JSON.stringify({ yaml }) });
+        toast(`Saved rule ${saved.rule.id} (${saved.filename})`);
+        document.getElementById('r-yaml').value = '';
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-open-create-user').addEventListener('click', () => {
+      document.getElementById('form-create-user').reset();
+      document.getElementById('dlg-create-user').showModal();
+    });
+
+    document.getElementById('form-create-user').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const groupsRaw = document.getElementById('u-groups').value.trim();
+      const groups = groupsRaw ? groupsRaw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+      try {
+        const user = await api('/api/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            username: document.getElementById('u-name').value.trim(),
+            password: document.getElementById('u-pass').value || null,
+            is_sudo: document.getElementById('u-sudo').checked,
+            ssh_key: document.getElementById('u-key').value.trim() || null,
+            groups
+          })
+        });
+        document.getElementById('dlg-create-user').close();
+        toast(`Created user ${user.username}`);
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('form-add-key').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api(`/api/users/${encodeURIComponent(activeKeyUser)}/keys`, {
+          method: 'POST',
+          body: JSON.stringify({ key: document.getElementById('new-ssh-key').value.trim() })
+        });
+        document.getElementById('new-ssh-key').value = '';
+        toast(`Added SSH key for ${activeKeyUser}`);
+        await refreshKeysList();
+        await loadUsers();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-save-perms').addEventListener('click', async () => {
+      const targetPath = document.getElementById('perm-edit-path').value.trim() || document.getElementById('perm-path').value.trim();
+      try {
+        const res = await api('/api/permissions', {
+          method: 'POST',
+          body: JSON.stringify({
+            path: targetPath,
+            owner: document.getElementById('perm-owner').value.trim() || null,
+            group: document.getElementById('perm-group').value.trim() || null,
+            mode_octal: document.getElementById('perm-octal').value.trim(),
+            recursive: document.getElementById('perm-recursive').checked
+          })
+        });
+        toast(`Updated ${res.path} -> ${res.mode_octal} (${res.owner}:${res.group})`);
+        if (lastBrowseData) await browseDir(lastBrowseData.current_path);
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    // Auto-unlock if token is already in sessionStorage
+    if (token) {
+      tryUnlock(token).catch(() => {
+        sessionStorage.removeItem(TOKEN_KEY);
+        token = '';
+      });
+    }
+  </script>
+</body>
+</html>

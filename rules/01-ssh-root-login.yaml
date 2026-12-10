@@ -1,0 +1,20 @@
+id: "SSH-001"
+name: "Disable SSH Root Login"
+description: "Prevents attackers from brute-forcing the 'root' user via SSH."
+category: "Network"
+os_targets: ["Ubuntu", "Debian"]
+severity: "Critical"
+
+check:
+  type: "file_contains"
+  path: "/etc/ssh/sshd_config"
+  expect_missing: "PermitRootLogin yes"
+  expect_present: "PermitRootLogin no"
+
+apply:
+  type: "file_replace"
+  path: "/etc/ssh/sshd_config"
+  search: "PermitRootLogin yes"
+  replace: "PermitRootLogin no"
+  append_if_missing: true
+  restart_service: "ssh"

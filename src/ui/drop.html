@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bastion-RS Release Drop Portal</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f17;
+      --surface: #121826;
+      --border: #26324a;
+      --text: #e6edf7;
+      --muted: #8fa1be;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 640px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 6px; font-size: 1.35rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 18px; }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .b-wait { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .b-ok { background: rgba(34,197,94,0.18); color: #86efac; }
+    .b-err { background: rgba(239,68,68,0.18); color: #fca5a5; }
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 28px 20px;
+      text-align: center;
+      background: var(--bg);
+      cursor: pointer;
+      margin: 16px 0;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.drag { border-color: var(--accent); background: rgba(56,189,248,0.06); }
+    .file-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      background: var(--bg);
+      margin-bottom: 8px;
+      font-size: 0.86rem;
+    }
+    .mono { font-family: var(--mono); font-size: 0.82rem; }
+    label { display: block; font-size: 0.82rem; color: var(--muted); margin: 12px 0 5px; font-weight: 600; }
+    input, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 11px;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    .btn {
+      width: 100%;
+      margin-top: 16px;
+      padding: 11px 16px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.94rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--accent);
+      color: #05131f;
+    }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-green { background: var(--green); color: #05200e; }
+    .msg { margin-top: 12px; font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+      <h1>📦 Release Drop Portal</h1>
+      <span id="status-badge" class="badge b-wait">LOADING...</span>
+    </div>
+    <p class="sub" id="drop-meta">Validating release link...</p>
+
+    <div id="portal-body" style="display:none;">
+      <div class="dropzone" id="dropzone">
+        <div style="font-size:1.4rem;margin-bottom:6px;">⬆️</div>
+        <strong>Drag &amp; drop release files here</strong>
+        <div style="font-size:0.84rem;color:var(--muted);margin-top:4px;">or click to select files from your computer</div>
+        <input type="file" id="file-input" multiple style="display:none;" />
+      </div>
+
+      <div id="uploaded-list"></div>
+
+      <div id="confirm-section">
+        <label for="uploader-name">Your Name / Team</label>
+        <input id="uploader-name" type="text" placeholder="e.g. Ali (Backend Team)" />
+        <label for="release-notes">Release Notes / Deployment Instructions (optional)</label>
+        <textarea id="release-notes" rows="3" placeholder="e.g. v2.4 build — run migrations before restart"></textarea>
+        <button class="btn btn-green" id="btn-confirm" disabled>✓ Confirm Release Ready for DevOps</button>
+      </div>
+    </div>
+
+    <div id="portal-msg" class="msg"></div>
+  </div>
+
+  <script>
+    const token = window.location.pathname.split('/').filter(Boolean).pop();
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+    function fmtSize(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+      return (b / 1048576).toFixed(2) + ' MB';
+    }
+
+    async function loadDrop() {
+      const msg = document.getElementById('portal-msg');
+      try {
+        const res = await fetch(`/api/drop/${encodeURIComponent(token)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Invalid release link');
+
+        document.getElementById('drop-meta').innerHTML =
+          `Release: <strong style="color:var(--text);">${esc(data.label)}</strong> · Expires: <span class="mono">${esc(data.expires_at)}</span>`;
+
+        const badge = document.getElementById('status-badge');
+        if (data.status === 'CONFIRMED') {
+          badge.className = 'badge b-ok';
+          badge.textContent = 'CONFIRMED — READY FOR DEVOPS';
+        } else if (data.status === 'DEPLOYED') {
+          badge.className = 'badge b-ok';
+          badge.textContent = 'DEPLOYED';
+        } else {
+          badge.className = 'badge b-wait';
+          badge.textContent = 'WAITING FOR RELEASE';
+        }
+
+        document.getElementById('portal-body').style.display = 'block';
+        const listEl = document.getElementById('uploaded-list');
+        if (data.uploaded_files && data.uploaded_files.length) {
+          listEl.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;font-weight:600;">Uploaded Files (${data.uploaded_files.length})</div>` +
+            data.uploaded_files.map((f) => `<div class="file-row"><span class="mono">📄 ${esc(f.name)}</span><span class="mono" style="color:var(--muted);">${fmtSize(f.size)}</span></div>`).join('');
+          document.getElementById('btn-confirm').disabled = (data.status === 'DEPLOYED');
+        } else {
+          listEl.innerHTML = '<div style="font-size:0.84rem;color:var(--muted);margin-bottom:8px;">No files uploaded yet.</div>';
+          document.getElementById('btn-confirm').disabled = true;
+        }
+
+        if (data.status === 'CONFIRMED') {
+          msg.style.color = '#86efac';
+          msg.textContent = `Confirmed by ${data.uploader_name || 'Uploader'}. The DevOps team has been notified in Bastion Console and can start deployment.`;
+        }
+      } catch (err) {
+        document.getElementById('status-badge').className = 'badge b-err';
+        document.getElementById('status-badge').textContent = 'UNAVAILABLE';
+        document.getElementById('drop-meta').textContent = err.message;
+      }
+    }
+
+    async function uploadFiles(files) {
+      if (!files || !files.length) return;
+      const msg = document.getElementById('portal-msg');
+      msg.style.color = '#7dd3fc';
+      msg.textContent = `Uploading ${files.length} file(s)...`;
+
+      const form = new FormData();
+      for (const f of files) form.append('file', f, f.name);
+
+      try {
+        const res = await fetch(`/api/drop/${encodeURIComponent(token)}/upload`, {
+          method: 'POST',
+          body: form
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+        msg.style.color = '#86efac';
+        msg.textContent = `Uploaded ${data.uploaded.length} file(s). Click "Confirm Release Ready for DevOps" when finished.`;
+        await loadDrop();
+      } catch (err) {
+        msg.style.color = '#fca5a5';
+        msg.textContent = err.message;
+      }
+    }
+
+    const dz = document.getElementById('dropzone');
+    const fi = document.getElementById('file-input');
+    dz.addEventListener('click', () => fi.click());
+    fi.addEventListener('change', () => uploadFiles(fi.files));
+    dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('drag'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
+    dz.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dz.classList.remove('drag');
+      uploadFiles(e.dataTransfer.files);
+    });
+
+    document.getElementById('btn-confirm').addEventListener('click', async () => {
+      const msg = document.getElementById('portal-msg');
+      try {
+        const res = await fetch(`/api/drop/${encodeURIComponent(token)}/confirm`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uploader_name: document.getElementById('uploader-name').value.trim(),
+            release_notes: document.getElementById('release-notes').value.trim()
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Confirmation failed');
+        await loadDrop();
+      } catch (err) {
+        msg.style.color = '#fca5a5';
+        msg.textContent = err.message;
+      }
+    });
+
+    loadDrop();
+  </script>
+</body>
+</html>

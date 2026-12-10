@@ -1,0 +1,18 @@
+id: "NET-002"
+name: "Enable IP Spoofing Protection (rp_filter)"
+description: "Enables Reverse Path Filtering in /etc/sysctl.conf to prevent IP spoofing."
+category: "Kernel"
+os_targets: ["Ubuntu", "Debian"]
+severity: "High"
+
+check:
+  type: "file_contains"
+  path: "/etc/sysctl.conf"
+  expect_present: "net.ipv4.conf.all.rp_filter = 1"
+
+apply:
+  type: "file_ensure_line"
+  path: "/etc/sysctl.conf"
+  line: "net.ipv4.conf.all.rp_filter = 1"
+  match_prefix: "net.ipv4.conf.all.rp_filter"
+  post_command: "sysctl -p"
