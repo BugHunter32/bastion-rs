@@ -1,0 +1,15 @@
+id: "FW-001"
+name: "Enable UFW Firewall (Ports 22, 80, 443)"
+description: "Ensures UFW is installed, active, and only permits SSH, HTTP, and HTTPS traffic."
+category: "Firewall"
+os_targets: ["Ubuntu", "Debian"]
+severity: "Critical"
+
+check:
+  type: "command"
+  command: "ufw status"
+  expect_contains: "Status: active"
+
+apply:
+  type: "command"
+  command: "apt-get update -y && apt-get install -y ufw && ufw default deny incoming && ufw default allow outgoing && ufw allow 22/tcp && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable"

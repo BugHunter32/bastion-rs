@@ -1,0 +1,17 @@
+id: "MEM-001"
+name: "Secure Shared Memory (/run/shm)"
+description: "Mounts /run/shm with noexec,nosuid,nodev in /etc/fstab to prevent memory-based malware execution."
+category: "System"
+os_targets: ["Ubuntu", "Debian"]
+severity: "High"
+
+check:
+  type: "file_contains"
+  path: "/etc/fstab"
+  expect_present: "tmpfs /run/shm tmpfs defaults,noexec,nosuid,nodev 0 0"
+
+apply:
+  type: "file_ensure_line"
+  path: "/etc/fstab"
+  line: "tmpfs /run/shm tmpfs defaults,noexec,nosuid,nodev 0 0"
+  match_prefix: "tmpfs /run/shm"

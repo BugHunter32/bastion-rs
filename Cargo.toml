@@ -1,0 +1,27 @@
+[package]
+name = "bastion-rs"
+version = "0.1.0"
+edition = "2021"
+description = "A fast, idempotent, rule-based Linux server auditing, hardening, and user-management CLI & Web UI."
+license = "MIT"
+
+[[bin]]
+name = "bastion"
+path = "src/main.rs"
+
+[dependencies]
+clap = { version = "4.0", features = ["derive", "env"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_yaml = "0.9"
+serde_json = "1.0"
+colored = "2.0"
+comfy-table = "7.0"
+sysinfo = "0.29"
+anyhow = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+axum = { version = "0.7", features = ["multipart"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net"] }
+rand = "0.8"
+
+[dev-dependencies]
+tempfile = "3.0"
