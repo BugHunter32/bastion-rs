@@ -11,6 +11,8 @@ pub struct Rule {
     #[serde(default = "default_category")]
     pub category: String,
     #[serde(default)]
+    pub profiles: Vec<String>,
+    #[serde(default)]
     pub os_targets: Vec<String>,
     pub severity: String,
     pub check: CheckAction,
@@ -94,6 +96,21 @@ impl Rule {
             let t = target.to_lowercase();
             t == "all" || t == "linux" || detected.contains(&t) || t.contains(&detected)
         })
+    }
+
+    /// Checks whether this rule belongs to the requested profile (empty profiles = included in "base"/"all").
+    pub fn matches_profile(&self, profile: Option<&str>) -> bool {
+        let Some(p) = profile else {
+            return true;
+        };
+        let target = p.trim().to_lowercase();
+        if target.is_empty() || target == "all" {
+            return true;
+        }
+        if self.profiles.is_empty() {
+            return target == "base" || self.category.to_lowercase() == target;
+        }
+        self.profiles.iter().any(|pr| pr.to_lowercase() == target)
     }
 }
 
