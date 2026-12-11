@@ -1,7 +1,9 @@
 mod backup;
 mod cli;
 mod engine;
+mod ops;
 mod output;
+mod ports;
 mod rule;
 mod server;
 mod system;
@@ -11,6 +13,7 @@ mod users;
 use anyhow::{bail, Result};
 use clap::Parser;
 use colored::Colorize;
+use rand::{distributions::Alphanumeric, Rng};
 
 use cli::{Cli, Commands};
 
@@ -22,8 +25,16 @@ fn main() -> Result<()> {
     output::print_banner(&os_name, &os_version);
 
     match cli.command {
-        Commands::Audit { rule, ignore_os } => {
-            let rules = filter_rules(rule::load_rules(&cli.rules_dir)?, rule.as_deref())?;
+        Commands::Audit {
+            rule,
+            profile,
+            ignore_os,
+        } => {
+            let rules = filter_rules(
+                rule::load_rules(&cli.rules_dir)?,
+                rule.as_deref(),
+                profile.as_deref(),
+            )?;
             let results: Vec<_> = rules
                 .iter()
                 .map(|r| engine::audit_rule(r, &os_name, ignore_os))
@@ -33,6 +44,7 @@ fn main() -> Result<()> {
 
         Commands::Apply {
             rule,
+            profile,
             dry_run,
             ignore_os,
             skip_root_check,
@@ -41,7 +53,11 @@ fn main() -> Result<()> {
                 system::ensure_root(skip_root_check)?;
             }
 
-            let rules = filter_rules(rule::load_rules(&cli.rules_dir)?, rule.as_deref())?;
+            let rules = filter_rules(
+                rule::load_rules(&cli.rules_dir)?,
+                rule.as_deref(),
+                profile.as_deref(),
+            )?;
             let results: Vec<_> = rules
                 .iter()
                 .map(|r| engine::apply_rule(r, &os_name, ignore_os, dry_run, &cli.backup_dir))
@@ -111,15 +127,50 @@ fn main() -> Result<()> {
                 skip_root_check,
             ))?;
         }
+
+        Commands::InstallService { bind, port, token } => {
+            system::ensure_root(false)?;
+            let final_token = token.unwrap_or_else(|| {
+                rand::thread_rng()
+                    .sample_iter(&Alphanumeric)
+                    .take(32)
+                    .map(char::from)
+                    .collect()
+            });
+            let unit_path = ops::install_systemd_service(
+                port,
+                &bind,
+                &cli.rules_dir,
+                &cli.backup_dir,
+                &final_token,
+            )?;
+            println!(
+                "{} Installed and started {} (port {})\n  Persistent Token: {} (saved in /etc/bastion/ui.token)\n  Tunnel command  : {}\n",
+                "✓".green().bold(),
+                unit_path.bold(),
+                port,
+                final_token.yellow().bold(),
+                format!("ssh -N -L {}:127.0.0.1:{} <user>@<host>", port, port).cyan()
+            );
+        }
     }
 
     Ok(())
 }
 
-fn filter_rules(rules: Vec<rule::Rule>, rule_id: Option<&str>) -> Result<Vec<rule::Rule>> {
+fn filter_rules(
+    rules: Vec<rule::Rule>,
+    rule_id: Option<&str>,
+    profile: Option<&str>,
+) -> Result<Vec<rule::Rule>> {
+    let profile_filtered: Vec<_> = rules
+        .into_iter()
+        .filter(|r| r.matches_profile(profile))
+        .collect();
+
     match rule_id {
         Some(id) => {
-            let matched: Vec<_> = rules
+            let matched: Vec<_> = profile_filtered
                 .into_iter()
                 .filter(|r| r.id.eq_ignore_ascii_case(id))
                 .collect();
@@ -128,6 +179,6 @@ fn filter_rules(rules: Vec<rule::Rule>, rule_id: Option<&str>) -> Result<Vec<rul
             }
             Ok(matched)
         }
-        None => Ok(rules),
+        None => Ok(profile_filtered),
     }
 }

@@ -376,6 +376,7 @@ mod tests {
             name: "Disable SSH Root Login".to_string(),
             description: "Disable root SSH".to_string(),
             category: "Network".to_string(),
+            profiles: vec![],
             os_targets: vec!["Ubuntu".to_string()],
             severity: "Critical".to_string(),
             check: CheckAction::FileContains {
@@ -438,6 +439,7 @@ mod tests {
             name: "Secure Shared Memory".to_string(),
             description: "Mount /run/shm with noexec,nosuid,nodev".to_string(),
             category: "System".to_string(),
+            profiles: vec![],
             os_targets: vec![],
             severity: "High".to_string(),
             check: CheckAction::FileContains {

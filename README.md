@@ -13,10 +13,14 @@ Bastion-RS is an idempotent, YAML rule-driven Linux server auditing, hardening, 
 - **Embedded Web Security Console (`bastion ui`)**
   - **Audit & Harden**: Live security score, per-rule dry-run & apply.
   - **Rule Builder**: Create, validate, inspect, and delete custom YAML hardening rules directly from the browser.
-  - **Users, Groups & Sudo**: Manage Linux users, groups, `sudo` rights (with anti-lockout protection), full SSH `authorized_keys`, and a `SUDO_USER`-aware UI access allowlist (`/etc/bastion/allowed_users`).
+  - **Users, Groups & Scoped Sudo**: Manage Linux users, groups, `sudo` rights (with anti-lockout protection), `visudo -cf`-validated command-scoped `/etc/sudoers.d/` policies, full SSH `authorized_keys`, and a `SUDO_USER`-aware UI access allowlist (`/etc/bastion/allowed_users`).
   - **User File & Folder Access Explorer**: Browse server directories as any Linux user to inspect exact effective POSIX read/write/execute rights and update ownership/modes or per-user ACLs (`setfacl`).
+  - **Ports & IP Firewall Manager**: Inspect live listening ports (`ss -tulnp`) and manage per-IP/CIDR UFW allow/deny/limit rules.
   - **Dual-Pane File Transfer (FTP)**: Local-to-server file & folder uploads (up to 512 MB), downloads, folder creation, and deletion.
-  - **Shareable Release Drops**: Generate expiring, folder-scoped upload links (`/drop/<token>`) for developers/vendors with a DevOps confirmation queue.
+  - **Shareable Release Drops**: Generate expiring, folder-scoped upload links (`/drop/<token>`) for developers/vendors with a DevOps confirmation queue and Slack/Discord webhook alerts.
+  - **Health, Logs & Services**: Live CPU/RAM/Disk metrics, pending APT updates, `systemd` service control, SSH journal logs, and Fail2Ban/UFW IP banning.
+  - **Docker, Nginx & SSL**: Auto-detected Docker container/image manager & security audit, plus Nginx reverse-proxy routes and SSL certificate expiry viewer.
+  - **24/7 Daemon**: `sudo bastion install-service --port 9443` installs a persistent `systemd` service.
 
 ## Quick Start
 

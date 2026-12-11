@@ -342,8 +342,12 @@
       <button data-tab="rules" role="tab">Rules &amp; Builder</button>
       <button data-tab="users" role="tab">Users &amp; Groups</button>
       <button data-tab="permissions" role="tab">Folder Permissions</button>
+      <button data-tab="ports" role="tab">Ports &amp; Firewall</button>
       <button data-tab="ftp" role="tab">File Transfer (FTP)</button>
       <button data-tab="drops" role="tab">Release Drops</button>
+      <button data-tab="health" role="tab">Health &amp; Logs</button>
+      <button data-tab="docker" id="tab-btn-docker" role="tab" style="display:none;">Docker</button>
+      <button data-tab="infra" role="tab">Infra &amp; Alerts</button>
       <button data-tab="backups" role="tab">Backups &amp; Activity</button>
     </nav>
 
@@ -508,6 +512,37 @@
             </table>
           </div>
         </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Scoped Sudo Policies (<code class="mono">/etc/sudoers.d/</code>)</h2>
+          </div>
+          <p style="margin:0 0 12px;color:var(--muted);font-size:0.84rem;">
+            Grant a non-root user permission to run <strong>only specific commands</strong> via <code>sudo</code> (validated with <code>visudo -cf</code>), without giving them full <code>root</code> access or allowing them to bypass Bastion's UI allowlist.
+          </p>
+          <div class="form-grid">
+            <div>
+              <label for="sp-user">Username</label>
+              <input id="sp-user" type="text" placeholder="e.g. aseel" />
+            </div>
+            <div style="grid-column: span 2;">
+              <label for="sp-cmds">Allowed Absolute Commands (comma-separated)</label>
+              <input id="sp-cmds" type="text" placeholder="/usr/bin/systemctl restart nginx, /usr/bin/docker ps" />
+            </div>
+          </div>
+          <div class="btn-row" style="justify-content:space-between;margin-bottom:14px;">
+            <label class="checkbox-row"><input type="checkbox" id="sp-nopasswd" /> NOPASSWD (do not prompt for sudo password)</label>
+            <button class="btn btn-primary btn-sm" id="btn-save-sudo-policy">Validate &amp; Save Policy</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>User</th><th>Allowed Commands</th><th>Passwordless</th><th>File</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="sudo-policies-tbody"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
 
       <!-- TAB 4: FOLDER PERMISSIONS & USER ACCESS EXPLORER -->
@@ -619,7 +654,99 @@
         </div>
       </section>
 
-      <!-- TAB 5: DUAL-PANE FILE TRANSFER (FTP) -->
+      <!-- TAB 5: PORTS & IP FIREWALL MANAGER -->
+      <section class="panel" id="panel-ports">
+        <div class="card">
+          <div class="card-header">
+            <h2>Port &amp; IP Access Control (UFW)</h2>
+            <div class="btn-row">
+              <span id="ufw-status-badge"></span>
+              <button class="btn btn-sm" id="btn-toggle-ufw">Toggle UFW</button>
+              <button class="btn btn-sm" id="btn-reload-ports">Refresh</button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div>
+              <label for="fw-port">Port (or Range)</label>
+              <input id="fw-port" type="text" placeholder="e.g. 8080 or 3000:3010" />
+            </div>
+            <div>
+              <label for="fw-proto">Protocol</label>
+              <select id="fw-proto">
+                <option value="tcp" selected>TCP</option>
+                <option value="udp">UDP</option>
+                <option value="any">TCP + UDP</option>
+              </select>
+            </div>
+            <div>
+              <label for="fw-action">Action</label>
+              <select id="fw-action">
+                <option value="allow" selected>ALLOW</option>
+                <option value="deny">DENY</option>
+                <option value="limit">LIMIT (rate-limit)</option>
+              </select>
+            </div>
+            <div>
+              <label for="fw-ips">Allowed Source IP(s) / CIDR (blank = Anywhere)</label>
+              <input id="fw-ips" type="text" placeholder="e.g. 103.244.175.247, 10.0.0.0/24" />
+            </div>
+          </div>
+          <div class="form-grid" style="align-items:end;">
+            <div style="grid-column: span 2;">
+              <label for="fw-comment">Comment (optional)</label>
+              <input id="fw-comment" type="text" placeholder="e.g. Office VPN IP only" />
+            </div>
+            <div>
+              <button class="btn btn-primary" id="btn-add-port-rule" style="width:100%;">+ Add Port / IP Rule</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Active Firewall Rules (UFW)</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Port / To</th>
+                  <th>Action</th>
+                  <th>Allowed From IP</th>
+                  <th>Comment</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="fw-rules-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Live Listening Ports on Server</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Port</th>
+                  <th>Proto</th>
+                  <th>Bind Address</th>
+                  <th>Exposure</th>
+                  <th>Process / PID</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="listening-ports-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: DUAL-PANE FILE TRANSFER (FTP) -->
       <section class="panel" id="panel-ftp">
         <div class="ftp-grid">
           <!-- LEFT: LOCAL COMPUTER -->
@@ -736,7 +863,145 @@
         </div>
       </section>
 
-      <!-- TAB 7: BACKUPS & ACTIVITY -->
+      <!-- TAB 7: SERVER HEALTH, SERVICES & AUTH LOGS -->
+      <section class="panel" id="panel-health">
+        <div class="stats" id="health-stats"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Disk Usage</h2>
+            <button class="btn btn-sm" id="btn-reload-health">Refresh Health &amp; Logs</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Mount</th><th>Used</th><th>Total</th><th>Usage</th></tr></thead>
+              <tbody id="disks-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Systemd Services</h2>
+            <input id="svc-filter" type="text" placeholder="Filter services (e.g. nginx, ssh, fail2ban)..." style="width:280px;" />
+          </div>
+          <div class="table-wrap" style="max-height:340px;overflow-y:auto;">
+            <table>
+              <thead><tr><th>Service</th><th>State</th><th>Description</th><th>Actions</th></tr></thead>
+              <tbody id="services-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>SSH Auth Logs &amp; IP Banning (Fail2Ban / UFW)</h2>
+            <div class="btn-row">
+              <span id="f2b-badge"></span>
+              <input id="ban-ip-input" type="text" placeholder="IP to ban (e.g. 1.2.3.4)" style="width:190px;" />
+              <button class="btn btn-danger btn-sm" id="btn-ban-ip">Ban IP</button>
+            </div>
+          </div>
+          <div id="banned-ips-list" style="margin-bottom:12px;"></div>
+          <pre class="yaml-preview" id="ssh-logs-pre" style="max-height:280px;overflow-y:auto;">Loading SSH auth logs...</pre>
+        </div>
+      </section>
+
+      <!-- TAB: DOCKER MANAGEMENT (auto-shown when Docker is installed) -->
+      <section class="panel" id="panel-docker">
+        <div class="stats" id="docker-stats"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Docker Containers &amp; Security Audit</h2>
+            <div class="btn-row">
+              <button class="btn btn-sm" id="btn-reload-docker">Refresh</button>
+              <button class="btn btn-sm btn-danger" id="btn-docker-prune">Prune Unused</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Container</th>
+                  <th>Image &amp; Ports</th>
+                  <th>State</th>
+                  <th>Security Audit</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="docker-containers-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Docker Images</h2>
+            <div class="btn-row">
+              <input id="docker-pull-input" type="text" placeholder="e.g. nginx:alpine" style="width:220px;" />
+              <button class="btn btn-primary btn-sm" id="btn-docker-pull">Pull Image</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Repository</th><th>Tag</th><th>Image ID</th><th>Size</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="docker-images-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 8: INFRA (NGINX, SSL, DOCKER) & WEBHOOK ALERTS -->
+      <section class="panel" id="panel-infra">
+        <div class="card">
+          <div class="card-header">
+            <h2>Webhook Notifications (Slack / Discord / Telegram)</h2>
+            <button class="btn btn-sm" id="btn-test-webhook">Send Test Alert</button>
+          </div>
+          <div class="field">
+            <label for="alert-webhook-url">Webhook URL</label>
+            <input id="alert-webhook-url" type="text" placeholder="https://hooks.slack.com/services/... or https://discord.com/api/webhooks/..." />
+          </div>
+          <div class="btn-row" style="justify-content:space-between;">
+            <div class="btn-row">
+              <label class="checkbox-row"><input type="checkbox" id="alert-on-release" checked /> Notify when Release Drop is confirmed</label>
+              <label class="checkbox-row"><input type="checkbox" id="alert-on-drift" checked /> Notify on security drift</label>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btn-save-alerts">Save Alert Settings</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Nginx Reverse Proxy Routes &amp; SSL Certificates</h2>
+            <button class="btn btn-sm" id="btn-reload-infra">Refresh Infra</button>
+          </div>
+          <div id="ssl-certs-list" style="margin-bottom:14px;"></div>
+          <div class="table-wrap" style="max-height:320px;overflow-y:auto;">
+            <table>
+              <thead><tr><th>Site File</th><th>Server Name</th><th>Location</th><th>Proxy Target</th></tr></thead>
+              <tbody id="nginx-routes-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Docker Container Security Audit</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Container</th><th>Image</th><th>User</th><th>Risk</th><th>Security Findings</th></tr></thead>
+              <tbody id="docker-audit-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 9: BACKUPS & ACTIVITY -->
       <section class="panel" id="panel-backups">
         <div class="card">
           <div class="card-header">
@@ -825,6 +1090,18 @@
         <button type="submit" class="btn btn-primary">Add Key</button>
       </div>
     </form>
+  </dialog>
+
+  <!-- Docker Logs Dialog -->
+  <dialog id="dlg-docker-logs" style="width:min(900px, calc(100vw - 32px));max-height:88vh;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+      <h3 id="dlg-docker-logs-title" style="margin:0;">Container Logs</h3>
+      <div class="btn-row">
+        <button type="button" class="btn btn-sm" id="btn-refresh-docker-logs">Refresh</button>
+        <button type="button" class="btn btn-sm" onclick="document.getElementById('dlg-docker-logs').close()">Close</button>
+      </div>
+    </div>
+    <pre class="yaml-preview" id="docker-logs-pre" style="max-height:62vh;overflow-y:auto;white-space:pre-wrap;word-break:break-word;">Loading logs...</pre>
   </dialog>
 
   <div id="toast" role="status" aria-live="polite"></div>
@@ -1624,8 +1901,371 @@
       }
     }
 
+    // --- Port & IP Firewall Manager ---
+    let ufwActiveState = false;
+
+    async function loadPorts() {
+      const data = await api('/api/ports');
+      ufwActiveState = !!data.ufw_active;
+
+      const badge = document.getElementById('ufw-status-badge');
+      const toggleBtn = document.getElementById('btn-toggle-ufw');
+      if (!data.ufw_installed) {
+        badge.innerHTML = '<span class="badge badge-fail">UFW NOT INSTALLED</span>';
+        toggleBtn.disabled = true;
+      } else if (data.ufw_active) {
+        badge.innerHTML = '<span class="badge badge-pass">UFW ACTIVE</span>';
+        toggleBtn.disabled = false;
+        toggleBtn.textContent = 'Disable UFW';
+      } else {
+        badge.innerHTML = '<span class="badge badge-warn">UFW INACTIVE</span>';
+        toggleBtn.disabled = false;
+        toggleBtn.textContent = 'Enable UFW';
+      }
+
+      const fwTbody = document.getElementById('fw-rules-tbody');
+      if (!data.rules || !data.rules.length) {
+        fwTbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No UFW rules configured (or run with sudo to view UFW rules).</td></tr>';
+      } else {
+        fwTbody.innerHTML = data.rules.map((r) => {
+          const actBadge = r.action.startsWith('ALLOW')
+            ? 'badge-pass'
+            : r.action.startsWith('LIMIT')
+              ? 'badge-warn'
+              : 'badge-fail';
+          const fromBadge = r.from.toLowerCase().startsWith('anywhere')
+            ? `<span class="badge badge-warn">${esc(r.from)}</span>`
+            : `<span class="badge badge-info mono">${esc(r.from)}</span>`;
+          return `<tr>
+            <td class="mono">#${r.number}</td>
+            <td class="mono"><strong>${esc(r.to)}</strong></td>
+            <td><span class="badge ${actBadge}">${esc(r.action)}</span></td>
+            <td>${fromBadge}</td>
+            <td style="color:var(--muted);font-size:0.84rem;">${esc(r.comment || '-')}</td>
+            <td><button class="btn btn-sm btn-danger" onclick="deletePortRule(${r.number}, '${esc(r.to)}')">Delete</button></td>
+          </tr>`;
+        }).join('');
+      }
+
+      const lpTbody = document.getElementById('listening-ports-tbody');
+      if (!data.listening_ports || !data.listening_ports.length) {
+        lpTbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted);">No listening ports detected.</td></tr>';
+      } else {
+        lpTbody.innerHTML = data.listening_ports.map((p) => `
+          <tr>
+            <td class="mono"><strong>${p.port}</strong></td>
+            <td class="mono">${esc(p.proto.toUpperCase())}</td>
+            <td class="mono">${esc(p.local_addr)}</td>
+            <td>${p.exposed_publicly ? '<span class="badge badge-warn">PUBLIC / EXTERNAL</span>' : '<span class="badge badge-pass">LOCALHOST ONLY</span>'}</td>
+            <td class="mono">${esc(p.process)}</td>
+            <td>
+              <button class="btn btn-sm" onclick="prefillPortRule(${p.port}, '${esc(p.proto)}')">Manage / Restrict IP</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function prefillPortRule(port, proto) {
+      document.getElementById('fw-port').value = String(port);
+      document.getElementById('fw-proto').value = (proto === 'udp') ? 'udp' : 'tcp';
+      document.getElementById('fw-ips').focus();
+      document.getElementById('panel-ports').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    async function deletePortRule(num, toSpec) {
+      const warn = String(toSpec).includes('22')
+        ? `\n\nWARNING: Rule #${num} references port 22 (SSH). Make sure another SSH rule remains so you do not lock yourself out!`
+        : '';
+      if (!confirm(`Delete UFW rule #${num} (${toSpec})?${warn}`)) return;
+      try {
+        await api(`/api/ports/rules/${num}`, { method: 'DELETE' });
+        toast(`Deleted UFW rule #${num}`);
+        await loadPorts();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // --- Scoped Sudo Policies ---
+    async function loadSudoPolicies() {
+      const data = await api('/api/ops/sudo-policies');
+      const tbody = document.getElementById('sudo-policies-tbody');
+      if (!data.policies || !data.policies.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No scoped sudo policies created yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = data.policies.map((p) => `
+        <tr>
+          <td><strong>${esc(p.username)}</strong></td>
+          <td class="mono">${p.commands.map((c) => `<div>${esc(c)}</div>`).join('')}</td>
+          <td>${p.nopasswd ? '<span class="badge badge-warn">NOPASSWD</span>' : '<span class="badge badge-info">PASSWORD</span>'}</td>
+          <td class="mono" style="font-size:0.78rem;color:var(--muted);">${esc(p.file_path)}</td>
+          <td><button class="btn btn-sm btn-danger" onclick="deleteSudoPolicy('${esc(p.username)}')">Delete</button></td>
+        </tr>
+      `).join('');
+    }
+
+    async function deleteSudoPolicy(username) {
+      if (!confirm(`Delete scoped sudo policy for '${username}'?`)) return;
+      try {
+        await api(`/api/ops/sudo-policies/${encodeURIComponent(username)}`, { method: 'DELETE' });
+        toast(`Deleted scoped sudo policy for ${username}`);
+        await loadSudoPolicies();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // --- Health, Services & SSH Auth Logs ---
+    let cachedServices = [];
+
+    function fmtUptime(secs) {
+      const d = Math.floor(secs / 86400);
+      const h = Math.floor((secs % 86400) / 3600);
+      const m = Math.floor((secs % 3600) / 60);
+      return `${d}d ${h}h ${m}m`;
+    }
+
+    async function loadHealthAndLogs() {
+      const [h, sData, aData] = await Promise.all([
+        api('/api/ops/health'),
+        api('/api/ops/services'),
+        api('/api/ops/auth-logs')
+      ]);
+
+      document.getElementById('health-stats').innerHTML = `
+        <div class="stat-card"><div class="stat-label">CPU Usage</div><div class="stat-value" style="color:${h.cpu_usage_pct > 80 ? 'var(--red)' : 'var(--accent)'}">${h.cpu_usage_pct}%</div></div>
+        <div class="stat-card"><div class="stat-label">Memory</div><div class="stat-value">${h.mem_used_pct}%</div><div style="font-size:0.78rem;color:var(--muted);">${h.mem_used_mb} / ${h.mem_total_mb} MB</div></div>
+        <div class="stat-card"><div class="stat-label">Load Avg</div><div class="stat-value mono" style="font-size:1.15rem;">${h.load_avg.join(' / ')}</div><div style="font-size:0.78rem;color:var(--muted);">Uptime: ${fmtUptime(h.uptime_secs)}</div></div>
+        <div class="stat-card"><div class="stat-label">Pending Updates</div><div class="stat-value" style="color:${h.upgradable_packages > 0 ? 'var(--amber)' : 'var(--green)'}">${h.upgradable_packages}</div><div style="font-size:0.78rem;color:${h.reboot_required ? '#fca5a5' : 'var(--muted)'};">${h.reboot_required ? '⚠ Reboot required' : 'No reboot pending'}</div></div>
+      `;
+
+      document.getElementById('disks-tbody').innerHTML = (h.disks || []).map((d) => `
+        <tr>
+          <td class="mono">${esc(d.mount)}</td>
+          <td class="mono">${d.used_gb} GB</td>
+          <td class="mono">${d.total_gb} GB</td>
+          <td><span class="badge ${d.used_pct > 85 ? 'badge-fail' : d.used_pct > 70 ? 'badge-warn' : 'badge-pass'}">${d.used_pct}%</span></td>
+        </tr>
+      `).join('');
+
+      cachedServices = sData.services || [];
+      renderServices();
+
+      document.getElementById('f2b-badge').innerHTML = aData.fail2ban_active
+        ? '<span class="badge badge-pass">FAIL2BAN ACTIVE</span>'
+        : '<span class="badge badge-warn">FAIL2BAN INACTIVE</span>';
+
+      const bannedEl = document.getElementById('banned-ips-list');
+      if (aData.banned_ips && aData.banned_ips.length) {
+        bannedEl.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">Banned IPs (${aData.banned_ips.length}):</div>` +
+          aData.banned_ips.map((ip) => `<span class="badge badge-fail mono" style="margin:2px;">${esc(ip)} <a href="#" style="color:#fff;text-decoration:none;margin-left:5px;" onclick="event.preventDefault();banUnbanIp('${esc(ip)}','unban')">Unban</a></span>`).join('');
+      } else {
+        bannedEl.innerHTML = '<div style="font-size:0.82rem;color:var(--muted);">No IPs currently banned in Fail2Ban sshd jail.</div>';
+      }
+
+      document.getElementById('ssh-logs-pre').textContent = (aData.recent_ssh_logs && aData.recent_ssh_logs.length)
+        ? aData.recent_ssh_logs.join('\n')
+        : 'No recent SSH logs available (run with sudo to read systemd journal).';
+    }
+
+    function renderServices() {
+      const q = (document.getElementById('svc-filter').value || '').trim().toLowerCase();
+      const rows = cachedServices.filter((s) => !q || s.name.toLowerCase().includes(q) || s.description.toLowerCase().includes(q));
+      const tbody = document.getElementById('services-tbody');
+      tbody.innerHTML = rows.map((s) => `
+        <tr>
+          <td class="mono"><strong>${esc(s.name)}</strong></td>
+          <td><span class="badge ${s.active_state === 'active' ? 'badge-pass' : 'badge-fail'}">${esc(s.active_state)} (${esc(s.sub_state)})</span></td>
+          <td style="font-size:0.84rem;color:var(--muted);">${esc(s.description)}</td>
+          <td>
+            <div class="btn-row">
+              <button class="btn btn-sm" onclick="controlService('${esc(s.name)}','restart')">Restart</button>
+              <button class="btn btn-sm btn-danger" onclick="controlService('${esc(s.name)}','stop')">Stop</button>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function controlService(name, action) {
+      if (!confirm(`${action.toUpperCase()} service '${name}'?`)) return;
+      try {
+        await api(`/api/ops/services/${encodeURIComponent(name)}/${action}`, { method: 'POST' });
+        toast(`Service '${name}': ${action} succeeded`);
+        await loadHealthAndLogs();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function banUnbanIp(ip, action) {
+      try {
+        const res = await api('/api/ops/fail2ban', { method: 'POST', body: JSON.stringify({ ip, action }) });
+        toast(res.message);
+        await loadHealthAndLogs();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // --- Infra (Nginx, SSL, Docker) & Webhook Alerts ---
+    async function loadInfraAndAlerts() {
+      const [ng, dk, al] = await Promise.all([
+        api('/api/ops/nginx'),
+        api('/api/ops/docker'),
+        api('/api/ops/alerts')
+      ]);
+
+      document.getElementById('alert-webhook-url').value = al.webhook_url || '';
+      document.getElementById('alert-on-release').checked = !!al.notify_on_release_confirm;
+      document.getElementById('alert-on-drift').checked = !!al.notify_on_drift;
+
+      const certsEl = document.getElementById('ssl-certs-list');
+      if (ng.certs && ng.certs.length) {
+        certsEl.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;font-weight:600;">SSL Certificates</div>` +
+          ng.certs.map((c) => `<div style="display:flex;justify-content:space-between;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px 12px;margin-bottom:6px;font-size:0.83rem;"><span class="mono">🔒 ${esc(c.path)}</span><span class="badge badge-info mono">Expires: ${esc(c.not_after)}</span></div>`).join('');
+      } else {
+        certsEl.innerHTML = '<div style="font-size:0.82rem;color:var(--muted);">No SSL certificates detected in /etc/nginx/sites-enabled/.</div>';
+      }
+
+      const ngTbody = document.getElementById('nginx-routes-tbody');
+      if (!ng.nginx_installed || !ng.routes.length) {
+        ngTbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No Nginx reverse proxy routes found.</td></tr>';
+      } else {
+        ngTbody.innerHTML = ng.routes.map((r) => `
+          <tr>
+            <td class="mono">${esc(r.file)}</td>
+            <td class="mono">${esc(r.server_name)}</td>
+            <td class="mono"><strong>${esc(r.location)}</strong></td>
+            <td class="mono" style="color:var(--accent);">${esc(r.proxy_pass)}</td>
+          </tr>
+        `).join('');
+      }
+
+      const dkTbody = document.getElementById('docker-audit-tbody');
+      const dockerTabBtn = document.getElementById('tab-btn-docker');
+      if (!dk.docker_installed) {
+        dockerTabBtn.style.display = 'none';
+        dkTbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Docker is not installed or daemon is not accessible.</td></tr>';
+      } else {
+        dockerTabBtn.style.display = '';
+        document.getElementById('docker-stats').innerHTML = `
+          <div class="stat-card"><div class="stat-label">Running</div><div class="stat-value" style="color:var(--green)">${dk.running_count}</div></div>
+          <div class="stat-card"><div class="stat-label">Stopped</div><div class="stat-value" style="color:${dk.stopped_count > 0 ? 'var(--amber)' : 'var(--muted)'}">${dk.stopped_count}</div></div>
+          <div class="stat-card"><div class="stat-label">Local Images</div><div class="stat-value">${(dk.images || []).length}</div></div>
+        `;
+
+        const cTbody = document.getElementById('docker-containers-tbody');
+        cTbody.innerHTML = dk.containers.length
+          ? dk.containers.map((c) => {
+              const running = c.state === 'running';
+              const rBadge = c.risk_level === 'CRITICAL' ? 'badge-fail' : c.risk_level === 'HIGH' ? 'badge-warn' : 'badge-pass';
+              return `<tr>
+                <td><strong>${esc(c.name)}</strong><div class="mono" style="font-size:0.75rem;color:var(--muted);">${esc(c.id)}</div></td>
+                <td><div class="mono">${esc(c.image)}</div><div class="mono" style="font-size:0.74rem;color:var(--muted);">${esc(c.ports || 'no published ports')}</div></td>
+                <td><span class="badge ${running ? 'badge-pass' : 'badge-muted'}">${esc(c.state.toUpperCase())}</span><div style="font-size:0.75rem;color:var(--muted);margin-top:2px;">${esc(c.status)}</div></td>
+                <td><span class="badge ${rBadge}">${esc(c.risk_level)}</span><div style="font-size:0.76rem;color:var(--muted);margin-top:3px;">${c.findings.length ? esc(c.findings.join(' · ')) : 'OK'}</div></td>
+                <td>
+                  <div class="btn-row">
+                    ${running
+                      ? `<button class="btn btn-sm" onclick="dockerAction('${esc(c.id)}','restart')">Restart</button>
+                         <button class="btn btn-sm btn-danger" onclick="dockerAction('${esc(c.id)}','stop')">Stop</button>`
+                      : `<button class="btn btn-sm btn-primary" onclick="dockerAction('${esc(c.id)}','start')">Start</button>`}
+                    <button class="btn btn-sm" onclick="openDockerLogs('${esc(c.id)}','${esc(c.name)}')">Logs</button>
+                    <button class="btn btn-sm btn-danger" onclick="dockerAction('${esc(c.id)}','remove')">Remove</button>
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')
+          : '<tr><td colspan="5" style="color:var(--muted);">No Docker containers found.</td></tr>';
+
+        const iTbody = document.getElementById('docker-images-tbody');
+        iTbody.innerHTML = (dk.images && dk.images.length)
+          ? dk.images.map((img) => `
+              <tr>
+                <td class="mono"><strong>${esc(img.repository)}</strong></td>
+                <td class="mono">${esc(img.tag)}</td>
+                <td class="mono" style="color:var(--muted);">${esc(img.id)}</td>
+                <td class="mono">${esc(img.size)}</td>
+                <td><button class="btn btn-sm btn-danger" onclick="removeDockerImage('${esc(img.id)}','${esc(img.repository)}:${esc(img.tag)}')">Remove</button></td>
+              </tr>
+            `).join('')
+          : '<tr><td colspan="5" style="color:var(--muted);">No local Docker images found.</td></tr>';
+
+        if (!dk.containers.length) {
+          dkTbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No Docker containers found.</td></tr>';
+        } else {
+          dkTbody.innerHTML = dk.containers.map((c) => {
+            const rBadge = c.risk_level === 'CRITICAL' ? 'badge-fail' : c.risk_level === 'HIGH' ? 'badge-warn' : 'badge-pass';
+            return `<tr>
+              <td><strong>${esc(c.name)}</strong><div class="mono" style="font-size:0.75rem;color:var(--muted);">${esc(c.id)}</div></td>
+              <td class="mono">${esc(c.image)}</td>
+              <td class="mono">${esc(c.user)}</td>
+              <td><span class="badge ${rBadge}">${esc(c.risk_level)}</span></td>
+              <td style="font-size:0.83rem;">${c.findings.length ? c.findings.map((f) => `<div>• ${esc(f)}</div>`).join('') : '<span style="color:#86efac;">No risky flags detected</span>'}</td>
+            </tr>`;
+          }).join('');
+        }
+      }
+    }
+
+    let activeDockerLogId = '';
+
+    async function dockerAction(id, action) {
+      if (action === 'remove' && !confirm(`Force remove container ${id}?`)) return;
+      if (action === 'stop' && !confirm(`Stop container ${id}?`)) return;
+      try {
+        const res = await api(`/api/ops/docker/containers/${encodeURIComponent(id)}/${action}`, { method: 'POST' });
+        toast(res.message);
+        await loadInfraAndAlerts();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function openDockerLogs(id, name) {
+      activeDockerLogId = id;
+      document.getElementById('dlg-docker-logs-title').textContent = `Logs: ${name} (${id})`;
+      document.getElementById('docker-logs-pre').textContent = 'Loading logs...';
+      document.getElementById('dlg-docker-logs').showModal();
+      await refreshDockerLogs();
+    }
+
+    async function refreshDockerLogs() {
+      if (!activeDockerLogId) return;
+      try {
+        const data = await api(`/api/ops/docker/containers/${encodeURIComponent(activeDockerLogId)}/logs`);
+        document.getElementById('docker-logs-pre').textContent = data.logs || '(no log output)';
+      } catch (err) {
+        document.getElementById('docker-logs-pre').textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function removeDockerImage(id, label) {
+      if (!confirm(`Remove Docker image ${label} (${id})?`)) return;
+      try {
+        const res = await api(`/api/ops/docker/images/${encodeURIComponent(id)}`, { method: 'DELETE' });
+        toast(res.message);
+        await loadInfraAndAlerts();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
     async function refreshAll() {
-      await Promise.all([loadOverview(), loadAudit(), loadRules(), loadUsers(), loadBackupsAndActivity(), loadDrops()]);
+      await Promise.all([
+        loadOverview(), loadAudit(), loadRules(), loadUsers(),
+        loadBackupsAndActivity(), loadDrops(), loadPorts(),
+        loadSudoPolicies(), loadHealthAndLogs(), loadInfraAndAlerts()
+      ]);
       await loadGroups();
       if (!lastFtpListing) await loadFtpServer(document.getElementById('ftp-server-path').value || '/var/www');
     }
@@ -1640,6 +2280,136 @@
     document.getElementById('btn-reload-users').addEventListener('click', loadUsers);
     document.getElementById('btn-reload-backups').addEventListener('click', loadBackupsAndActivity);
     document.getElementById('btn-reload-drops').addEventListener('click', loadDrops);
+    document.getElementById('btn-reload-ports').addEventListener('click', loadPorts);
+    document.getElementById('btn-reload-health').addEventListener('click', loadHealthAndLogs);
+    document.getElementById('btn-reload-infra').addEventListener('click', loadInfraAndAlerts);
+    document.getElementById('btn-reload-docker').addEventListener('click', loadInfraAndAlerts);
+    document.getElementById('btn-refresh-docker-logs').addEventListener('click', refreshDockerLogs);
+
+    document.getElementById('btn-docker-pull').addEventListener('click', async () => {
+      const input = document.getElementById('docker-pull-input');
+      const image = input.value.trim();
+      if (!image) return;
+      toast(`Pulling ${image}...`);
+      try {
+        const res = await api('/api/ops/docker/images/pull', {
+          method: 'POST',
+          body: JSON.stringify({ image })
+        });
+        input.value = '';
+        toast(res.message);
+        await loadInfraAndAlerts();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-docker-prune').addEventListener('click', async () => {
+      if (!confirm('Prune all stopped containers, unused networks, and dangling Docker images?')) return;
+      try {
+        const res = await api('/api/ops/docker/prune', { method: 'POST' });
+        toast(res.message);
+        await loadInfraAndAlerts();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+    document.getElementById('svc-filter').addEventListener('input', renderServices);
+
+    document.getElementById('btn-save-sudo-policy').addEventListener('click', async () => {
+      const username = document.getElementById('sp-user').value.trim();
+      const cmdsRaw = document.getElementById('sp-cmds').value.trim();
+      const commands = cmdsRaw ? cmdsRaw.split(',').map((s) => s.trim()).filter(Boolean) : [];
+      const nopasswd = document.getElementById('sp-nopasswd').checked;
+      if (!username || !commands.length) { toast('Enter a username and at least one absolute command path.', true); return; }
+      try {
+        await api('/api/ops/sudo-policies', {
+          method: 'POST',
+          body: JSON.stringify({ username, commands, nopasswd })
+        });
+        toast(`Validated & saved scoped sudo policy for ${username}`);
+        document.getElementById('sp-user').value = '';
+        document.getElementById('sp-cmds').value = '';
+        await loadSudoPolicies();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-ban-ip').addEventListener('click', async () => {
+      const ip = document.getElementById('ban-ip-input').value.trim();
+      if (!ip) return;
+      await banUnbanIp(ip, 'ban');
+      document.getElementById('ban-ip-input').value = '';
+    });
+
+    document.getElementById('btn-save-alerts').addEventListener('click', async () => {
+      try {
+        await api('/api/ops/alerts', {
+          method: 'POST',
+          body: JSON.stringify({
+            webhook_url: document.getElementById('alert-webhook-url').value.trim(),
+            notify_on_release_confirm: document.getElementById('alert-on-release').checked,
+            notify_on_drift: document.getElementById('alert-on-drift').checked
+          })
+        });
+        toast('Saved webhook alert settings');
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-test-webhook').addEventListener('click', async () => {
+      try {
+        await api('/api/ops/alerts/test', { method: 'POST' });
+        toast('Test webhook alert delivered!');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-add-port-rule').addEventListener('click', async () => {
+      const port = document.getElementById('fw-port').value.trim();
+      const protocol = document.getElementById('fw-proto').value;
+      const action = document.getElementById('fw-action').value;
+      const source_ips = document.getElementById('fw-ips').value.trim();
+      const comment = document.getElementById('fw-comment').value.trim();
+      if (!port) { toast('Enter a port number or range.', true); return; }
+      try {
+        const res = await api('/api/ports/rules', {
+          method: 'POST',
+          body: JSON.stringify({ port, protocol, action, source_ips, comment })
+        });
+        toast(`Firewall rule added: ${res.summary}`);
+        document.getElementById('fw-port').value = '';
+        document.getElementById('fw-ips').value = '';
+        document.getElementById('fw-comment').value = '';
+        await loadPorts();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-toggle-ufw').addEventListener('click', async () => {
+      const next = !ufwActiveState;
+      if (!confirm(`${next ? 'Enable' : 'Disable'} UFW firewall?${next ? ' (Port 22/tcp will be allowed automatically to prevent SSH lockout.)' : ''}`)) return;
+      try {
+        await api('/api/ports/ufw', {
+          method: 'POST',
+          body: JSON.stringify({ enable: next })
+        });
+        toast(`UFW ${next ? 'enabled' : 'disabled'}`);
+        await loadPorts();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
 
     document.getElementById('btn-create-group').addEventListener('click', async () => {
       const input = document.getElementById('new-group-name');

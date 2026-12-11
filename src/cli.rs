@@ -25,6 +25,10 @@ pub enum Commands {
         #[arg(long)]
         rule: Option<String>,
 
+        /// Filter rules by profile (e.g., base, webserver, database)
+        #[arg(long)]
+        profile: Option<String>,
+
         /// Run all rules even if the detected OS is not in os_targets
         #[arg(long)]
         ignore_os: bool,
@@ -35,6 +39,10 @@ pub enum Commands {
         /// Apply only a specific rule by its ID (e.g., SSH-001)
         #[arg(long)]
         rule: Option<String>,
+
+        /// Filter rules by profile (e.g., base, webserver, database)
+        #[arg(long)]
+        profile: Option<String>,
 
         /// Preview changes without modifying any files or running commands
         #[arg(long)]
@@ -89,5 +97,20 @@ pub enum Commands {
         /// Skip root privilege warning/check (for read-only preview or local testing)
         #[arg(long, hide = true)]
         skip_root_check: bool,
+    },
+
+    /// Install and enable a 24/7 systemd service (bastion-ui.service) so Release Drops & UI stay online
+    InstallService {
+        /// Address to bind the web UI server to (default: 127.0.0.1)
+        #[arg(long, default_value = "127.0.0.1")]
+        bind: String,
+
+        /// Port to listen on
+        #[arg(short, long, default_value_t = 9443)]
+        port: u16,
+
+        /// Fixed access token (if omitted, generates a secure random token and saves it in /etc/bastion/ui.token)
+        #[arg(long)]
+        token: Option<String>,
     },
 }
