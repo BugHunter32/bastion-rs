@@ -14,14 +14,25 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use crate::apps::{self, SaveManagedAppRequest, WireAppNginxRequest};
 use crate::backup;
 use crate::engine::{self, AuditStatus};
-use crate::ops::{self, AlertConfig, SaveSudoPolicyRequest};
+use crate::fim::{self, FimConfig};
+use crate::ops::{
+    self, AddCronJobRequest, AlertConfig, DbBackupScheduleConfig, DbEngineActionRequest,
+    IssueSslRequest, ProvisionDbRequest, RestoreDbBackupRequest, RunDbBackupRequest,
+    RunDockerContainerRequest, SaveDoTokenRequest, SaveNginxConfigRequest, SaveSudoPolicyRequest,
+    SetupNginxSiteRequest, SyncWildcardDnsRequest, WhitelistIpRequest, WildcardSetupRequest,
+    ZeroTokenIssueRequest, ZeroTokenPrepareRequest, ZeroTokenPrepareResponse,
+};
+use crate::pm2::{self, Pm2ActionRequest, Pm2UserRequest, StartPm2AppRequest};
 use crate::ports::{self, AddPortRuleRequest};
+use crate::proc_mgr::{self, SignalProcessRequest};
 use crate::rule;
 use crate::system;
 use crate::transfer::{self, ReleaseStatus};
 use crate::users::{self, CreateUserRequest, UpdatePermissionsRequest, UserAccessGrantRequest};
+use crate::wireguard::{self, WgAddPeerRequest, WgBootstrapRequest, WgRemovePeerRequest, WgRestrictRequest};
 
 const UI_HTML: &str = include_str!("ui/index.html");
 const DROP_HTML: &str = include_str!("ui/drop.html");
@@ -41,7 +52,10 @@ pub struct AppState {
     pub invoking_user: String,
     pub token: String,
     pub is_root: bool,
+    pub ui_port: u16,
     pub activity: Mutex<Vec<ActivityEntry>>,
+    pub monitor_status: Mutex<Option<ops::MonitorStatus>>,
+    pub last_alert_sig: Mutex<String>,
 }
 
 impl AppState {
@@ -124,13 +138,90 @@ pub async fn start_ui_server(
         invoking_user: invoking_user.clone(),
         token: token.clone(),
         is_root,
+        ui_port: port,
         activity: Mutex::new(Vec::new()),
+        monitor_status: Mutex::new(None),
+        last_alert_sig: Mutex::new(String::new()),
     });
     state.log(
         "System",
         "UI Started",
         format!("Listening on {}:{} (operator: {})", bind, port, invoking_user),
     );
+
+    if is_root {
+        match crate::acme_dns::ensure_responder_running(&state.backup_dir).await {
+            Ok(Some(addr)) => {
+                state.log("SSL", "ACME Port-53 Responder Active", addr);
+            }
+            Ok(None) => {}
+            Err(e) => {
+                state.log("SSL", "ACME Port-53 Responder Warning", e.to_string());
+            }
+        }
+    }
+
+    // Background drift, disk-threshold & SSL-expiry monitor loop
+    let monitor_state = state.clone();
+    tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(std::time::Duration::from_secs(60));
+        let mut mins_elapsed: u64 = 0;
+        let mut first_run = true;
+        loop {
+            ticker.tick().await;
+            let interval = ops::load_alert_config(&monitor_state.backup_dir)
+                .monitor_interval_mins
+                .clamp(5, 1440);
+            if first_run || mins_elapsed >= interval {
+                first_run = false;
+                mins_elapsed = 0;
+                let st = monitor_state.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    let os_name = system::detect_os();
+                    let mut sig_guard = st.last_alert_sig.lock().ok();
+                    let status = ops::run_monitor_check(
+                        &st.rules_dir,
+                        &st.backup_dir,
+                        &os_name,
+                        true,
+                        sig_guard.as_deref_mut(),
+                    );
+                    if status.webhook_sent {
+                        st.log("Monitor", "Alert Webhook Sent", status.summary.clone());
+                    }
+                    if let Ok(mut guard) = st.monitor_status.lock() {
+                        *guard = Some(status);
+                    }
+                })
+                .await;
+            } else {
+                mins_elapsed += 1;
+            }
+
+            if monitor_state.is_root {
+                let st_db = monitor_state.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    if let Some(summary) = ops::check_and_run_due_db_backups(&st_db.backup_dir) {
+                        st_db.log("Database", "Nightly Scheduled Backup", summary);
+                    }
+                })
+                .await;
+
+                let st_fim = monitor_state.clone();
+                let _ = tokio::task::spawn_blocking(move || {
+                    let ov = fim::run_fim_and_login_check(&st_fim.backup_dir, true);
+                    if !ov.changes.is_empty() {
+                        st_fim.log(
+                            "Security",
+                            "FIM Tamper Detected",
+                            format!("{} monitored file change(s)", ov.changes.len()),
+                        );
+                    }
+                })
+                .await;
+            }
+        }
+    });
 
     let app = Router::new()
         .route("/", get(serve_index))
@@ -149,6 +240,11 @@ pub async fn start_ui_server(
         .route("/api/users", get(api_list_users).post(api_create_user))
         .route("/api/users/:username", delete(api_delete_user))
         .route("/api/users/:username/sudo", post(api_set_sudo))
+        .route("/api/users/:username/password", post(api_set_user_password))
+        .route(
+            "/api/users/:username/nopasswd-sudo",
+            post(api_set_user_nopasswd_sudo),
+        )
         .route(
             "/api/users/:username/keys",
             get(api_list_ssh_keys).post(api_add_ssh_key),
@@ -171,9 +267,28 @@ pub async fn start_ui_server(
         .route("/api/ports/ufw", post(api_toggle_ufw))
         .route("/api/ops/health", get(api_ops_health))
         .route("/api/ops/services", get(api_ops_services))
+        .route("/api/ops/services/:name/logs", get(api_ops_service_logs))
         .route("/api/ops/services/:name/:action", post(api_ops_service_action))
+        .route("/api/ops/updates", get(api_ops_get_updates))
+        .route("/api/ops/updates/apply", post(api_ops_apply_updates))
+        .route("/api/ops/updates/auto", post(api_ops_toggle_auto_updates))
+        .route("/api/ops/cron", get(api_ops_list_cron).post(api_ops_add_cron))
+        .route("/api/ops/cron/:user/:index", delete(api_ops_delete_cron))
+        .route("/api/ops/monitor", get(api_ops_get_monitor))
+        .route("/api/ops/monitor/run", post(api_ops_run_monitor))
         .route("/api/ops/auth-logs", get(api_ops_auth_logs))
         .route("/api/ops/fail2ban", post(api_ops_fail2ban))
+        .route("/api/ops/intrusion", get(api_ops_intrusion))
+        .route("/api/ops/intrusion/install", post(api_ops_intrusion_install))
+        .route("/api/ops/intrusion/start", post(api_ops_intrusion_start))
+        .route(
+            "/api/ops/intrusion/whitelist",
+            post(api_ops_intrusion_whitelist_add),
+        )
+        .route(
+            "/api/ops/intrusion/whitelist/remove",
+            post(api_ops_intrusion_whitelist_remove),
+        )
         .route(
             "/api/ops/sudo-policies",
             get(api_ops_list_sudo_policies).post(api_ops_save_sudo_policy),
@@ -183,7 +298,46 @@ pub async fn start_ui_server(
             delete(api_ops_delete_sudo_policy),
         )
         .route("/api/ops/nginx", get(api_ops_nginx))
+        .route("/api/ops/nginx/install", post(api_ops_nginx_install))
+        .route("/api/ops/nginx/sites", post(api_ops_nginx_setup_site))
+        .route("/api/ops/nginx/sites/:file", delete(api_ops_nginx_delete_site))
+        .route("/api/ops/nginx/ssl", post(api_ops_nginx_issue_ssl))
+        .route("/api/ops/nginx/reload", post(api_ops_nginx_reload))
+        .route("/api/ops/nginx/renew-ssl", post(api_ops_nginx_renew_ssl))
+        .route(
+            "/api/ops/dns/do-token",
+            post(api_ops_save_do_token).delete(api_ops_delete_do_token),
+        )
+        .route("/api/ops/dns/records", get(api_ops_list_do_records))
+        .route(
+            "/api/ops/dns/records/:zone/:id",
+            delete(api_ops_delete_do_record),
+        )
+        .route("/api/ops/dns/sync-wildcard", post(api_ops_sync_wildcard_dns))
+        .route("/api/ops/nginx/wildcard-setup", post(api_ops_wildcard_setup))
+        .route("/api/ops/nginx/verify-wildcard", post(api_ops_verify_wildcard))
+        .route("/api/ops/nginx/zero-token", get(api_ops_zero_token_status))
+        .route(
+            "/api/ops/nginx/zero-token/prepare",
+            post(api_ops_zero_token_prepare),
+        )
+        .route(
+            "/api/ops/nginx/zero-token/verify-delegation",
+            post(api_ops_zero_token_verify),
+        )
+        .route(
+            "/api/ops/nginx/zero-token/issue",
+            post(api_ops_zero_token_issue),
+        )
+        .route("/api/ops/nginx/renew-dry-run", post(api_ops_renew_dry_run))
+        .route(
+            "/api/ops/nginx/site-config",
+            get(api_ops_get_site_config).post(api_ops_save_site_config),
+        )
         .route("/api/ops/docker", get(api_ops_docker))
+        .route("/api/ops/docker/install", post(api_ops_docker_install))
+        .route("/api/ops/docker/start", post(api_ops_docker_start))
+        .route("/api/ops/docker/containers/run", post(api_ops_docker_run))
         .route(
             "/api/ops/docker/containers/:id/:action",
             post(api_ops_docker_container_action),
@@ -203,6 +357,41 @@ pub async fn start_ui_server(
         )
         .route("/api/permissions/user-access", post(api_set_user_access))
         .route("/api/ui-access", get(api_get_ui_access).post(api_set_ui_access))
+        .route("/api/ops/db", get(api_ops_db))
+        .route("/api/ops/db/install", post(api_ops_db_install))
+        .route("/api/ops/db/start", post(api_ops_db_start))
+        .route("/api/ops/db/provision", post(api_ops_db_provision))
+        .route("/api/ops/db/schedule", post(api_ops_db_save_schedule))
+        .route("/api/ops/db/schedule/run-now", post(api_ops_db_run_schedule_now))
+        .route("/api/ops/processes", get(api_ops_processes))
+        .route("/api/ops/processes/signal", post(api_ops_processes_signal))
+        .route("/api/ops/vpn", get(api_ops_vpn))
+        .route("/api/ops/vpn/bootstrap", post(api_ops_vpn_bootstrap))
+        .route("/api/ops/vpn/peers", post(api_ops_vpn_add_peer))
+        .route("/api/ops/vpn/peers/:name/profile", get(api_ops_vpn_peer_profile))
+        .route("/api/ops/vpn/peers/remove", post(api_ops_vpn_remove_peer))
+        .route("/api/ops/vpn/restrict", post(api_ops_vpn_restrict))
+        .route("/api/ops/fim", get(api_ops_fim))
+        .route("/api/ops/fim/rebaseline", post(api_ops_fim_rebaseline))
+        .route("/api/ops/fim/config", post(api_ops_fim_save_config))
+        .route("/api/ops/apps", get(api_ops_apps_list).post(api_ops_apps_save))
+        .route("/api/ops/apps/wire-nginx", post(api_ops_apps_wire_nginx))
+        .route("/api/ops/apps/:name/:action", post(api_ops_apps_control))
+        .route("/api/ops/apps/:name", delete(api_ops_apps_delete))
+        .route("/api/ops/apps/:name/logs", get(api_ops_apps_logs))
+        .route("/api/ops/pm2", get(api_ops_pm2_overview))
+        .route("/api/ops/pm2/install", post(api_ops_pm2_install))
+        .route("/api/ops/pm2/start", post(api_ops_pm2_start))
+        .route("/api/ops/pm2/action", post(api_ops_pm2_action))
+        .route("/api/ops/pm2/logs", get(api_ops_pm2_logs))
+        .route("/api/ops/db/backup", post(api_ops_db_backup))
+        .route("/api/ops/db/restore", post(api_ops_db_restore))
+        .route("/api/ops/db/backups/:filename", delete(api_ops_db_delete_backup))
+        .route(
+            "/api/ops/db/backups/:filename/download",
+            get(api_ops_db_download_backup),
+        )
+        .route("/api/reports/compliance", get(api_reports_compliance))
         .route("/api/activity", get(api_activity))
         .layer(DefaultBodyLimit::max(512 * 1024 * 1024))
         .with_state(state);
@@ -1356,9 +1545,108 @@ async fn api_ops_fail2ban(
     if !state.is_root {
         return api_error(StatusCode::FORBIDDEN, "Banning/unbanning IPs requires 'sudo bastion ui'.");
     }
-    match ops::manage_ip_ban(&req.ip, &req.action) {
+    match ops::manage_ip_ban(&state.backup_dir, &req.ip, &req.action) {
         Ok(msg) => {
             state.log("Security", "IP Ban", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_intrusion(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(ops::get_intrusion_overview(&state.backup_dir)).into_response()
+}
+
+async fn api_ops_intrusion_install(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing Fail2Ban requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::install_and_enable_fail2ban(&state.backup_dir) {
+        Ok(msg) => {
+            state.log("Security", "Install Fail2Ban", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_intrusion_start(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Starting Fail2Ban requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::start_fail2ban_service() {
+        Ok(msg) => {
+            state.log("Security", "Start Fail2Ban", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_intrusion_whitelist_add(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<WhitelistIpRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Modifying the trusted IP whitelist requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::add_trusted_ip(&state.backup_dir, &req) {
+        Ok(msg) => {
+            state.log("Security", "Whitelist Trusted IP", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct RemoveWhitelistIpRequest {
+    ip: String,
+}
+
+async fn api_ops_intrusion_whitelist_remove(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<RemoveWhitelistIpRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Modifying the trusted IP whitelist requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::remove_trusted_ip(&state.backup_dir, &req.ip) {
+        Ok(msg) => {
+            state.log("Security", "Remove Whitelisted IP", msg.clone());
             Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
         }
         Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
@@ -1421,6 +1709,467 @@ async fn api_ops_nginx(State(state): State<SharedState>, headers: HeaderMap) -> 
         return resp;
     }
     Json(ops::get_nginx_overview()).into_response()
+}
+
+async fn api_ops_nginx_install(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing Nginx & Certbot requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::install_nginx_and_certbot() {
+        Ok(msg) => {
+            state.log("Nginx", "Install Nginx & Certbot", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_nginx_setup_site(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SetupNginxSiteRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Configuring Nginx sites & SSL requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::setup_nginx_site(&req, &state.backup_dir) {
+        Ok(res) => {
+            state.log(
+                "Nginx",
+                if res.ssl_issued {
+                    "Deploy Site + SSL"
+                } else {
+                    "Deploy Site (HTTP)"
+                },
+                res.message.clone(),
+            );
+            Json(res).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_nginx_delete_site(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(file): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Removing Nginx sites requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::delete_nginx_site(&file, &state.backup_dir) {
+        Ok(msg) => {
+            state.log("Nginx", "Remove Site", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_nginx_issue_ssl(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<IssueSslRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Issuing SSL certificates requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::issue_ssl_for_domain(&req) {
+        Ok(msg) => {
+            state.log("Nginx", "Issue SSL", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_nginx_reload(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Reloading Nginx requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::reload_nginx() {
+        Ok(msg) => {
+            state.log("Nginx", "Reload", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_nginx_renew_ssl(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Renewing SSL certificates requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::renew_all_ssl() {
+        Ok(msg) => {
+            state.log("Nginx", "Renew SSL", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_save_do_token(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SaveDoTokenRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Saving DigitalOcean credentials requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::save_do_token(&req.token, req.install_plugin) {
+        Ok(msg) => {
+            state.log("DNS / SSL", "Save DO Token", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_delete_do_token(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Removing DigitalOcean credentials requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::delete_do_token() {
+        Ok(msg) => {
+            state.log("DNS / SSL", "Deleted DO Token", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct DomainQuery {
+    domain: String,
+}
+
+async fn api_ops_list_do_records(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Query(q): Query<DomainQuery>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Inspecting DigitalOcean DNS records requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::list_do_dns_records(&q.domain) {
+        Ok(res) => Json(res).into_response(),
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_delete_do_record(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath((zone, id)): AxumPath<(String, u64)>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Deleting DigitalOcean DNS records requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::delete_do_dns_record(&zone, id) {
+        Ok(msg) => {
+            state.log("DNS", "Delete Record", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_sync_wildcard_dns(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SyncWildcardDnsRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Modifying DigitalOcean DNS records requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::sync_wildcard_do_dns(&req.base_domain, &req.target_ip, &req.token) {
+        Ok((zone, msg)) => {
+            state.log("DNS", "Sync Wildcard A Records", msg.clone());
+            Json(serde_json::json!({ "ok": true, "zone": zone, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_wildcard_setup(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<WildcardSetupRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Running Wildcard DNS & SSL automation requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::run_full_wildcard_setup(&req, &state.backup_dir) {
+        Ok(res) => {
+            state.log(
+                "Nginx / Wildcard",
+                "Full Wildcard Setup",
+                format!("{} | {}", res.dns_summary, res.cert_summary),
+            );
+            Json(res).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct VerifyWildcardRequest {
+    base_domain: String,
+}
+
+async fn api_ops_verify_wildcard(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<VerifyWildcardRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match ops::verify_wildcard_setup(&req.base_domain) {
+        Ok(report) => Json(report).into_response(),
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_zero_token_status(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(ops::get_zero_token_overview(&state.backup_dir)).into_response()
+}
+
+async fn api_ops_zero_token_prepare(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<ZeroTokenPrepareRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Starting the ACME Port-53 DNS responder requires running 'sudo bastion ui'.",
+        );
+    }
+    let (zone, records, firewall_note) = match ops::prepare_zero_token_wildcard(&state.backup_dir, &req)
+    {
+        Ok(v) => v,
+        Err(e) => return api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    };
+    let responder_listen = match crate::acme_dns::ensure_responder_running(&state.backup_dir).await {
+        Ok(Some(addr)) => addr,
+        Ok(None) => "disabled".to_string(),
+        Err(e) => return api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    };
+    state.log(
+        "SSL",
+        "Prepared Zero-Token Wildcard Responder",
+        format!("{} listening on {}", req.base_domain, responder_listen),
+    );
+    Json(ZeroTokenPrepareResponse {
+        ok: true,
+        zone,
+        responder_listen,
+        firewall_note,
+        records,
+    })
+    .into_response()
+}
+
+async fn api_ops_zero_token_verify(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<VerifyWildcardRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if state.is_root {
+        let _ = crate::acme_dns::ensure_responder_running(&state.backup_dir).await;
+    }
+    let bdir = state.backup_dir.clone();
+    let domain = req.base_domain.clone();
+    match tokio::task::spawn_blocking(move || ops::verify_zero_token_delegation(&bdir, &domain)).await {
+        Ok(Ok(report)) => Json(report).into_response(),
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_zero_token_issue(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<ZeroTokenIssueRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Issuing Zero-Token Wildcard SSL certificates requires running 'sudo bastion ui'.",
+        );
+    }
+    if let Err(e) = crate::acme_dns::ensure_responder_running(&state.backup_dir).await {
+        return api_error(StatusCode::BAD_REQUEST, e.to_string());
+    }
+    let bdir = state.backup_dir.clone();
+    let dom = req.base_domain.clone();
+    match tokio::task::spawn_blocking(move || ops::issue_wildcard_ssl_zero_token(&bdir, &req)).await {
+        Ok(Ok(res)) => {
+            state.log("SSL", "Issued Zero-Token Wildcard SSL", dom);
+            Json(res).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_renew_dry_run(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Testing Certbot renewal requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::test_certbot_renewal_dry_run() {
+        Ok(msg) => {
+            state.log("SSL", "Certbot Dry-Run", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct SiteConfigQuery {
+    file: String,
+}
+
+async fn api_ops_get_site_config(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Query(q): Query<SiteConfigQuery>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Reading Nginx config files requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::read_nginx_site_config(&q.file) {
+        Ok((path, content)) => {
+            Json(serde_json::json!({ "file": q.file, "path": path, "content": content }))
+                .into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_save_site_config(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SaveNginxConfigRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Editing Nginx config files requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::save_nginx_site_config(&req, &state.backup_dir) {
+        Ok(msg) => {
+            state.log("Nginx", "Edited Site Config", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
 }
 
 async fn api_ops_docker(State(state): State<SharedState>, headers: HeaderMap) -> Response {
@@ -1525,6 +2274,67 @@ async fn api_ops_docker_prune(State(state): State<SharedState>, headers: HeaderM
     }
 }
 
+async fn api_ops_docker_install(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing Docker Engine requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::install_docker() {
+        Ok(msg) => {
+            state.log("Docker", "Install Engine", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_docker_start(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Starting Docker daemon requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::start_docker_service() {
+        Ok(msg) => {
+            state.log("Docker", "Start Daemon", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_docker_run(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<RunDockerContainerRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Running new Docker containers requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::run_docker_container(&req) {
+        Ok(msg) => {
+            state.log("Docker", "Run Container", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
 async fn api_ops_get_alerts(State(state): State<SharedState>, headers: HeaderMap) -> Response {
     if let Err(resp) = check_auth(&headers, &state) {
         return resp;
@@ -1584,4 +2394,988 @@ async fn api_activity(State(state): State<SharedState>, headers: HeaderMap) -> R
         .unwrap_or_default();
     entries.reverse();
     Json(serde_json::json!({ "activity": entries })).into_response()
+}
+
+async fn api_ops_db(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(ops::get_db_overview(&state.backup_dir)).into_response()
+}
+
+async fn api_ops_db_backup(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<RunDbBackupRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Creating database backups requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::create_db_backup(&state.backup_dir, &req) {
+        Ok(file) => {
+            state.log(
+                "Database",
+                "Backup Created",
+                &format!("{} ({}, {} bytes)", file.filename, file.engine, file.size_bytes),
+            );
+            Json(serde_json::json!({ "ok": true, "backup": file })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_db_restore(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<RestoreDbBackupRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Restoring a database requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::restore_db_backup(&state.backup_dir, &req) {
+        Ok(message) => {
+            state.log("Database", "Backup Restored", &message);
+            Json(serde_json::json!({ "ok": true, "message": message })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_db_delete_backup(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(filename): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Deleting database backups requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::delete_db_backup(&state.backup_dir, &filename) {
+        Ok(message) => {
+            state.log("Database", "Backup Deleted", &message);
+            Json(serde_json::json!({ "ok": true, "message": message })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_db_download_backup(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(filename): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Downloading database backups requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::resolve_db_backup_path(&state.backup_dir, &filename) {
+        Ok(path) => match fs::read(&path) {
+            Ok(bytes) => {
+                let clean_name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("backup.gz")
+                    .replace('"', "");
+                (
+                    [
+                        (header::CONTENT_TYPE, "application/gzip".to_string()),
+                        (
+                            header::CONTENT_DISPOSITION,
+                            format!("attachment; filename=\"{}\"", clean_name),
+                        ),
+                    ],
+                    bytes,
+                )
+                    .into_response()
+            }
+            Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+        },
+        Err(e) => api_error(StatusCode::NOT_FOUND, e.to_string()),
+    }
+}
+
+async fn api_ops_db_install(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<DbEngineActionRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing database engines requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::install_db_engine(&req.engine) {
+        Ok(msg) => {
+            state.log("Database", "Install Engine", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_db_start(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<DbEngineActionRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Starting database services requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::start_db_engine(&req.engine) {
+        Ok(msg) => {
+            state.log("Database", "Start Service", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_db_provision(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<ProvisionDbRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Provisioning databases & credentials requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::provision_db_and_user(&req) {
+        Ok(res) => {
+            state.log("Database", "Provision DB & User", res.summary.clone());
+            Json(serde_json::json!({ "ok": true, "result": res })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_db_save_schedule(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(cfg): Json<DbBackupScheduleConfig>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Configuring scheduled database backups requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::save_db_schedule_config(&state.backup_dir, cfg) {
+        Ok(saved) => {
+            state.log(
+                "Database",
+                "Updated Backup Schedule",
+                format!(
+                    "enabled={}, time={} UTC, keep={}",
+                    saved.enabled, saved.daily_time_utc, saved.retention_keep
+                ),
+            );
+            Json(serde_json::json!({ "ok": true, "schedule": saved })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_db_run_schedule_now(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Running scheduled database backups requires running 'sudo bastion ui'.",
+        );
+    }
+    match ops::run_scheduled_db_backups(&state.backup_dir) {
+        Ok(summary) => {
+            state.log("Database", "Run Scheduled Backup + Prune", summary.clone());
+            Json(serde_json::json!({ "ok": true, "message": summary })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct ComplianceQuery {
+    #[serde(default)]
+    format: String,
+}
+
+async fn api_reports_compliance(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Query(query): Query<ComplianceQuery>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match ops::build_compliance_report(
+        &state.rules_dir,
+        &state.backup_dir,
+        &state.allowlist_file,
+        &state.invoking_user,
+    ) {
+        Ok(report) => {
+            let safe_host = report
+                .hostname
+                .chars()
+                .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '.' { c } else { '_' })
+                .collect::<String>();
+            match query.format.trim().to_lowercase().as_str() {
+                "csv" => {
+                    let csv = ops::render_compliance_csv(&report);
+                    (
+                        [
+                            (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_string()),
+                            (
+                                header::CONTENT_DISPOSITION,
+                                format!("attachment; filename=\"bastion-compliance-{}.csv\"", safe_host),
+                            ),
+                        ],
+                        csv,
+                    )
+                        .into_response()
+                }
+                "html" => {
+                    let html = ops::render_compliance_html(&report);
+                    (
+                        [(header::CONTENT_TYPE, "text/html; charset=utf-8".to_string())],
+                        html,
+                    )
+                        .into_response()
+                }
+                _ => Json(report).into_response(),
+            }
+        }
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct SetPasswordRequest {
+    password: String,
+}
+
+async fn api_set_user_password(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(username): AxumPath<String>,
+    Json(req): Json<SetPasswordRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Resetting user passwords requires 'sudo bastion ui'.",
+        );
+    }
+    match users::set_user_password(&username, &req.password) {
+        Ok(msg) => {
+            state.log("Users", "Password Updated", username.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct NopasswdSudoRequest {
+    enable: bool,
+}
+
+async fn api_set_user_nopasswd_sudo(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(username): AxumPath<String>,
+    Json(req): Json<NopasswdSudoRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Modifying passwordless sudo requires 'sudo bastion ui'.",
+        );
+    }
+    match users::set_nopasswd_full_sudo(&username, req.enable) {
+        Ok(msg) => {
+            state.log(
+                "Users",
+                if req.enable {
+                    "Enable NOPASSWD Sudo"
+                } else {
+                    "Disable NOPASSWD Sudo"
+                },
+                username.clone(),
+            );
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_service_logs(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(name): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match ops::get_service_logs(&name, 120) {
+        Ok(logs) => Json(serde_json::json!({ "service": name, "logs": logs })).into_response(),
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_get_updates(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(ops::get_security_updates()).into_response()
+}
+
+async fn api_ops_apply_updates(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing system updates requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::apply_security_updates() {
+        Ok(msg) => {
+            state.log("Updates", "Applied APT Updates", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct ToggleAutoUpdatesRequest {
+    enable: bool,
+}
+
+async fn api_ops_toggle_auto_updates(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<ToggleAutoUpdatesRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Configuring unattended-upgrades requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::set_unattended_upgrades(req.enable) {
+        Ok(msg) => {
+            state.log("Updates", "Unattended Upgrades", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct CronUserQuery {
+    #[serde(default = "default_cron_user")]
+    user: String,
+}
+
+fn default_cron_user() -> String {
+    "root".to_string()
+}
+
+async fn api_ops_list_cron(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Query(q): Query<CronUserQuery>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Viewing user crontabs requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::list_cron_jobs(&q.user) {
+        Ok(jobs) => Json(serde_json::json!({ "user": q.user, "jobs": jobs })).into_response(),
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_add_cron(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<AddCronJobRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Editing crontabs requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::add_cron_job(&req) {
+        Ok(entry) => {
+            state.log(
+                "Cron",
+                "Added Job",
+                format!("{} -> {} {}", entry.user, entry.schedule, entry.command),
+            );
+            (StatusCode::CREATED, Json(entry)).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_delete_cron(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath((user, index)): AxumPath<(String, usize)>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Editing crontabs requires 'sudo bastion ui'.",
+        );
+    }
+    match ops::delete_cron_job(&user, index) {
+        Ok(msg) => {
+            state.log("Cron", "Deleted Job", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_get_monitor(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    let existing = state.monitor_status.lock().ok().and_then(|g| g.clone());
+    if let Some(status) = existing {
+        return Json(status).into_response();
+    }
+    let os_name = system::detect_os();
+    let status = ops::run_monitor_check(&state.rules_dir, &state.backup_dir, &os_name, false, None);
+    if let Ok(mut g) = state.monitor_status.lock() {
+        *g = Some(status.clone());
+    }
+    Json(status).into_response()
+}
+
+async fn api_ops_run_monitor(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    let os_name = system::detect_os();
+    let status = ops::run_monitor_check(&state.rules_dir, &state.backup_dir, &os_name, true, None);
+    state.log("Monitor", "Manual Monitor Check", status.summary.clone());
+    if let Ok(mut g) = state.monitor_status.lock() {
+        *g = Some(status.clone());
+    }
+    Json(status).into_response()
+}
+
+async fn api_ops_processes(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match tokio::task::spawn_blocking(proc_mgr::get_processes_overview).await {
+        Ok(ov) => Json(ov).into_response(),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_processes_signal(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SignalProcessRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Signaling processes requires running 'sudo bastion ui'.",
+        );
+    }
+    match proc_mgr::signal_process(req.pid, &req.signal) {
+        Ok(msg) => {
+            state.log("System", "Process Signal", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_vpn(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(wireguard::get_wireguard_overview(&state.backup_dir)).into_response()
+}
+
+async fn api_ops_vpn_bootstrap(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<WgBootstrapRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing and configuring WireGuard VPN requires 'sudo bastion ui'.",
+        );
+    }
+    let bdir = state.backup_dir.clone();
+    match tokio::task::spawn_blocking(move || wireguard::bootstrap_wireguard(&bdir, &req)).await {
+        Ok(Ok(msg)) => {
+            state.log("VPN", "Bootstrap WireGuard", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_vpn_add_peer(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<WgAddPeerRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Creating WireGuard peers requires 'sudo bastion ui'.",
+        );
+    }
+    match wireguard::add_wireguard_peer(&state.backup_dir, &req) {
+        Ok(res) => {
+            state.log("VPN", "Added Peer", format!("{} ({})", res.name, res.allowed_ip));
+            Json(res).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_vpn_peer_profile(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(name): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Viewing WireGuard private keys requires 'sudo bastion ui'.",
+        );
+    }
+    match wireguard::get_saved_peer_profile(&state.backup_dir, &name) {
+        Ok(res) => Json(res).into_response(),
+        Err(e) => api_error(StatusCode::NOT_FOUND, e.to_string()),
+    }
+}
+
+async fn api_ops_vpn_remove_peer(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<WgRemovePeerRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Removing WireGuard peers requires 'sudo bastion ui'.",
+        );
+    }
+    match wireguard::remove_wireguard_peer(&state.backup_dir, &req.public_key) {
+        Ok(msg) => {
+            state.log("VPN", "Removed Peer", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_vpn_restrict(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<WgRestrictRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Updating VPN firewall restrictions requires 'sudo bastion ui'.",
+        );
+    }
+    match wireguard::restrict_admin_to_wg0(&state.backup_dir, state.ui_port, &req) {
+        Ok(msg) => {
+            state.log("VPN", "Restricted Admin Access", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_fim(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    let bdir = state.backup_dir.clone();
+    match tokio::task::spawn_blocking(move || fim::run_fim_and_login_check(&bdir, false)).await {
+        Ok(ov) => Json(ov).into_response(),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_fim_rebaseline(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Updating the File Integrity baseline requires 'sudo bastion ui'.",
+        );
+    }
+    match fim::init_or_rebaseline(&state.backup_dir) {
+        Ok(ov) => {
+            state.log(
+                "Security",
+                "FIM Re-Baselined",
+                format!("Accepted {} watched file digests", ov.watched_count),
+            );
+            Json(serde_json::json!({ "ok": true, "overview": ov })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_fim_save_config(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(cfg): Json<FimConfig>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Saving File Integrity alert settings requires 'sudo bastion ui'.",
+        );
+    }
+    match fim::save_fim_config(&state.backup_dir, cfg) {
+        Ok(saved) => {
+            state.log("Security", "Updated FIM Settings", format!("{} extra paths", saved.extra_paths.len()));
+            Json(serde_json::json!({ "ok": true, "config": saved })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_apps_list(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(serde_json::json!({ "apps": apps::list_managed_apps(&state.backup_dir) })).into_response()
+}
+
+async fn api_ops_apps_save(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SaveManagedAppRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Creating or updating systemd services requires 'sudo bastion ui'.",
+        );
+    }
+    match apps::save_managed_app(&state.backup_dir, &req, &state.invoking_user) {
+        Ok(app) => {
+            state.log("Apps", "Deployed App Service", format!("{} ({})", app.service_name, app.active_state));
+            Json(serde_json::json!({ "ok": true, "app": app })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_apps_control(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath((name, action)): AxumPath<(String, String)>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Controlling systemd app services requires 'sudo bastion ui'.",
+        );
+    }
+    match apps::control_managed_app(&name, &action) {
+        Ok(msg) => {
+            state.log("Apps", &format!("{} App", action.to_uppercase()), msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_apps_delete(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(name): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Removing systemd app services requires 'sudo bastion ui'.",
+        );
+    }
+    match apps::delete_managed_app(&state.backup_dir, &name) {
+        Ok(msg) => {
+            state.log("Apps", "Removed App", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_apps_logs(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(name): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match apps::get_managed_app_logs(&name, 140) {
+        Ok(logs) => Json(serde_json::json!({ "name": name, "logs": logs })).into_response(),
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_apps_wire_nginx(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<WireAppNginxRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Wiring apps into Nginx & SSL requires 'sudo bastion ui'.",
+        );
+    }
+    let bdir = state.backup_dir.clone();
+    let app_name = req.name.clone();
+    let dom = req.domain.clone();
+    match tokio::task::spawn_blocking(move || apps::wire_app_to_nginx(&bdir, &req)).await {
+        Ok(Ok(res)) => {
+            state.log("Apps", "Wired App -> Nginx + SSL", format!("{} -> {}", app_name, dom));
+            Json(res).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct Pm2UserQuery {
+    #[serde(default)]
+    user: String,
+}
+
+#[derive(Deserialize)]
+struct Pm2LogsQuery {
+    #[serde(default)]
+    user: String,
+    target: String,
+}
+
+async fn api_ops_pm2_overview(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Query(q): Query<Pm2UserQuery>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    let user = q.user;
+    match tokio::task::spawn_blocking(move || pm2::get_pm2_overview(&user)).await {
+        Ok(ov) => Json(ov).into_response(),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_pm2_install(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<Pm2UserRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing Node.js & PM2 requires running 'sudo bastion ui'.",
+        );
+    }
+    let u = req.user.clone();
+    match tokio::task::spawn_blocking(move || pm2::install_pm2(&u)).await {
+        Ok(Ok(msg)) => {
+            state.log("PM2", "Install & Setup Startup", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_pm2_start(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<StartPm2AppRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Starting PM2 processes requires running 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || pm2::start_pm2_app(&req)).await {
+        Ok(Ok(msg)) => {
+            state.log("PM2", "Start Process", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_pm2_action(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<Pm2ActionRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Controlling PM2 processes requires running 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || pm2::run_pm2_action(&req)).await {
+        Ok(Ok(msg)) => {
+            state.log("PM2", "Action", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_pm2_logs(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Query(q): Query<Pm2LogsQuery>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match tokio::task::spawn_blocking(move || pm2::get_pm2_logs(&q.user, &q.target, 120)).await {
+        Ok(Ok(logs)) => Json(serde_json::json!({ "logs": logs })).into_response(),
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
 }

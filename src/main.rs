@@ -1,14 +1,20 @@
+mod acme_dns;
+mod apps;
 mod backup;
 mod cli;
 mod engine;
+mod fim;
 mod ops;
 mod output;
+mod pm2;
 mod ports;
+mod proc_mgr;
 mod rule;
 mod server;
 mod system;
 mod transfer;
 mod users;
+mod wireguard;
 
 use anyhow::{bail, Result};
 use clap::Parser;
@@ -19,6 +25,9 @@ use cli::{Cli, Commands};
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    if let Commands::AcmeHook { action } = &cli.command {
+        return acme_dns::run_certbot_hook(&cli.backup_dir, action);
+    }
     let os_name = system::detect_os();
     let os_version = system::detect_os_version();
 
@@ -153,6 +162,8 @@ fn main() -> Result<()> {
                 format!("ssh -N -L {}:127.0.0.1:{} <user>@<host>", port, port).cyan()
             );
         }
+
+        Commands::AcmeHook { .. } => unreachable!(),
     }
 
     Ok(())
