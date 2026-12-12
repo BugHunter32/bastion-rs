@@ -18,6 +18,7 @@ pub struct LinuxUser {
     pub shell: String,
     pub groups: Vec<String>,
     pub is_sudo: bool,
+    pub nopasswd_sudo: bool,
     pub ssh_key_count: usize,
 }
 
@@ -174,6 +175,7 @@ pub fn list_users() -> Result<Vec<LinuxUser>> {
         groups.sort();
 
         let is_sudo = uid == 0 || groups.iter().any(|g| g == "sudo" || g == "wheel");
+        let nopasswd_sudo = uid == 0 || has_nopasswd_full_sudo(&username);
         let ssh_key_count = count_ssh_keys(Path::new(&home));
 
         users.push(LinuxUser {
@@ -184,12 +186,30 @@ pub fn list_users() -> Result<Vec<LinuxUser>> {
             shell,
             groups,
             is_sudo,
+            nopasswd_sudo,
             ssh_key_count,
         });
     }
 
     users.sort_by_key(|u| u.uid);
     Ok(users)
+}
+
+fn has_nopasswd_full_sudo(username: &str) -> bool {
+    let dedicated = format!("/etc/sudoers.d/bastion-full-{}", username);
+    if Path::new(&dedicated).exists() {
+        return true;
+    }
+    if let Ok(content) = fs::read_to_string("/etc/sudoers.d/90-full-admins") {
+        let prefix = format!("{} ", username);
+        if content
+            .lines()
+            .any(|l| l.trim_start().starts_with(&prefix) && l.contains("NOPASSWD: ALL"))
+        {
+            return true;
+        }
+    }
+    false
 }
 
 fn count_ssh_keys(home: &Path) -> usize {
@@ -309,6 +329,88 @@ pub fn set_sudo(username: &str, enable: bool) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// Sets or resets a non-root user's Linux password via `chpasswd`.
+pub fn set_user_password(username: &str, new_password: &str) -> Result<String> {
+    if username == "root" {
+        bail!("Modifying 'root' password from the UI is disabled for safety.");
+    }
+    validate_username(username)?;
+    if new_password.len() < 6 || new_password.contains('\n') || new_password.contains('\r') || new_password.contains('\0') {
+        bail!("Password must be at least 6 characters and contain no newlines.");
+    }
+    find_user(username)?;
+
+    let mut child = Command::new("chpasswd")
+        .stdin(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("Failed to execute chpasswd")?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        writeln!(stdin, "{}:{}", username, new_password)?;
+    }
+    let out = child.wait_with_output()?;
+    if !out.status.success() {
+        bail!(
+            "chpasswd failed: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        );
+    }
+    Ok(format!("Updated password for '{}'.", username))
+}
+
+/// Grants or revokes passwordless full sudo (`NOPASSWD: ALL`) for a non-root user via `visudo -cf`.
+pub fn set_nopasswd_full_sudo(username: &str, enable: bool) -> Result<String> {
+    if username == "root" {
+        bail!("Cannot modify sudo rights for 'root'.");
+    }
+    validate_username(username)?;
+    find_user(username)?;
+
+    let dest = format!("/etc/sudoers.d/bastion-full-{}", username);
+    if enable {
+        set_sudo(username, true)?;
+        let content = format!(
+            "# Managed by Bastion-RS — Full passwordless sudo for {}\n{} ALL=(ALL:ALL) NOPASSWD: ALL\n",
+            username, username
+        );
+        let tmp_path = format!("/tmp/bastion-full-sudo-{}.tmp", username);
+        fs::write(&tmp_path, &content)?;
+        let check = Command::new("visudo").args(["-cf", &tmp_path]).output();
+        match check {
+            Ok(out) if out.status.success() => {}
+            Ok(out) => {
+                let _ = fs::remove_file(&tmp_path);
+                bail!(
+                    "visudo validation failed: {}",
+                    String::from_utf8_lossy(&out.stderr).trim()
+                );
+            }
+            Err(_) => {
+                let _ = fs::remove_file(&tmp_path);
+                bail!("'visudo' not found — refusing to write unvalidated sudoers file.");
+            }
+        }
+        fs::copy(&tmp_path, &dest)
+            .with_context(|| format!("Failed to write '{}'", dest))?;
+        let _ = fs::remove_file(&tmp_path);
+        fs::set_permissions(&dest, fs::Permissions::from_mode(0o440))?;
+        Ok(format!(
+            "Enabled passwordless full sudo (NOPASSWD: ALL) for '{}'.",
+            username
+        ))
+    } else {
+        if Path::new(&dest).exists() {
+            fs::remove_file(&dest)
+                .with_context(|| format!("Failed to remove '{}'", dest))?;
+        }
+        Ok(format!(
+            "Disabled Bastion passwordless full sudo for '{}'.",
+            username
+        ))
+    }
 }
 
 /// Deletes a Linux user (with anti-lockout protection against deleting `root` or the last sudo admin).

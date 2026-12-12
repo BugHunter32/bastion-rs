@@ -113,4 +113,10 @@ pub enum Commands {
         #[arg(long)]
         token: Option<String>,
     },
+
+    /// Internal Certbot DNS-01 auth/cleanup hook for Zero-Token Wildcard SSL
+    #[command(hide = true)]
+    AcmeHook {
+        action: String,
+    },
 }
