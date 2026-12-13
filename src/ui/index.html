@@ -118,7 +118,7 @@
     /* 2-Column ISO Ops App Shell */
     #app {
       display: none;
-      grid-template-columns: 256px minmax(0, 1fr);
+      grid-template-columns: 272px minmax(0, 1fr);
       min-height: 100vh;
     }
 
@@ -183,9 +183,8 @@
       align-items: center;
       gap: 9px;
       min-width: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      line-height: 1.25;
     }
     nav.tabs button:hover {
       color: var(--text);
@@ -305,7 +304,7 @@
       margin-bottom: 18px;
       overflow-x: auto;
     }
-    .subtab-btn {
+    .subtab-btn, .gd-subtab-btn {
       background: transparent;
       color: var(--muted);
       border: none;
@@ -317,14 +316,16 @@
       white-space: nowrap;
       transition: background 0.14s, color 0.14s;
     }
-    .subtab-btn:hover { color: var(--text); background: var(--surface-2); }
-    .subtab-btn.active {
+    .subtab-btn:hover, .gd-subtab-btn:hover { color: var(--text); background: var(--surface-2); }
+    .subtab-btn.active, .gd-subtab-btn.active {
       background: var(--surface-2);
       color: var(--accent);
       box-shadow: var(--shadow-sm);
     }
     .infra-subpanel { display: none; }
     .infra-subpanel.active { display: block; }
+    .gd-subpanel { display: none; }
+    .gd-subpanel.active { display: block; }
 
     /* Dual-Pane FTP Layout */
     .ftp-grid {
@@ -669,8 +670,14 @@
         </button>
 
         <div class="nav-group-label">Web &amp; Deployments</div>
-        <button data-tab="infra">
-          <span class="nav-label"><span>🌐</span><span>Web, Nginx &amp; SSL</span></span>
+        <button data-tab="infra" id="tab-btn-infra">
+          <span class="nav-label"><span>🌊</span><span>DigitalOcean Domain Deployment Manager</span></span>
+        </button>
+        <button data-tab="godaddy" id="tab-btn-godaddy">
+          <span class="nav-label"><span>🌍</span><span>GoDaddy Deployment Manager</span></span>
+        </button>
+        <button data-tab="local" id="tab-btn-local" style="display:none;">
+          <span class="nav-label"><span>🏢</span><span>Local LAN &amp; Offline SSL</span></span>
         </button>
         <button data-tab="apps" id="tab-btn-apps">
           <span class="nav-label"><span>🚀</span><span>App Runner &amp; .env</span></span>
@@ -721,6 +728,12 @@
         </div>
         <div class="btn-row">
           <span id="last-synced" class="mono" style="font-size:0.75rem;color:var(--muted);"></span>
+          <span id="env-conn-badge"></span>
+          <select id="server-mode-select" aria-label="Server Environment Mode" style="width:auto;padding:4px 8px;font-size:0.78rem;font-weight:600;">
+            <option value="auto">🔄 Mode: Auto</option>
+            <option value="cloud">☁️ Cloud Server</option>
+            <option value="local">🏢 Local / Offline</option>
+          </select>
           <span id="root-badge"></span>
           <button type="button" class="btn btn-sm" id="btn-cmd-palette" title="Quick Jump (Ctrl+K / Cmd+K)">⌘K Jump</button>
           <button type="button" class="btn btn-sm" id="btn-theme-toggle" aria-label="Toggle color theme">☀️ Light</button>
@@ -730,6 +743,9 @@
       </header>
 
       <main>
+      <div id="offline-guard-banner" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;border:1px solid var(--amber, #d97706);background:rgba(217,119,6,0.1);font-size:0.84rem;">
+        <strong>📴 Air-Gapped / Offline Mode Active:</strong> Outbound internet is unavailable or disabled. Cloud DNS APIs, public Let's Encrypt, and online <code class="mono">apt-get</code> installs are bypassed — use <strong>🏢 Local LAN &amp; Offline SSL</strong> (built-in Root CA + local <code class="mono">.deb</code> installer).
+      </div>
       <!-- TAB 1: AUDIT -->
       <section class="panel active" id="panel-audit">
         <div class="page-intro">
@@ -739,6 +755,35 @@
           </div>
         </div>
         <div class="stats" id="overview-stats"></div>
+
+        <div class="card" id="env-analyzer-card">
+          <div class="card-header">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h2>🧭 Server Environment Analyzer (Cloud vs. Local / Offline)</h2>
+              <div id="env-analyzer-badges" class="btn-row"></div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-sm" id="btn-env-switch-cloud">☁️ Cloud Mode</button>
+              <button type="button" class="btn btn-sm" id="btn-env-switch-local">🏢 Local / Offline Mode</button>
+              <button type="button" class="btn btn-sm" id="btn-env-refresh">Re-Analyze</button>
+            </div>
+          </div>
+          <div class="table-wrap" style="margin-bottom:12px;">
+            <table>
+              <thead><tr><th>Severity</th><th>Environment Check</th><th>Detected State</th><th>Recommendation</th></tr></thead>
+              <tbody id="env-findings-tbody"></tbody>
+            </table>
+          </div>
+          <details id="env-matrix-details">
+            <summary style="cursor:pointer;font-size:0.84rem;color:var(--accent);font-weight:600;padding:4px 0;">📊 Compare Cloud Server vs. Local / Offline Server Options</summary>
+            <div class="table-wrap" style="margin-top:8px;">
+              <table>
+                <thead><tr><th>Category</th><th>☁️ Cloud / Public VPS Mode</th><th>🏢 Local / On-Prem / Offline Mode</th></tr></thead>
+                <tbody id="env-matrix-tbody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
 
         <div class="card">
           <div class="card-header">
@@ -2038,19 +2083,19 @@
         </div>
       </section>
 
-      <!-- TAB 8: WEB, NGINX, SSL, DOCKER & WEBHOOK ALERTS -->
+      <!-- TAB 8: DIGITALOCEAN DOMAIN DEPLOYMENT MANAGER -->
       <section class="panel" id="panel-infra">
         <div class="page-intro">
           <div>
-            <h1>Web Hosting, Nginx, SSL &amp; Alerts</h1>
-            <p>Manage virtual hosts, deploy static <code class="mono">dist/</code> sites, automate wildcard DNS &amp; Let's Encrypt SSL, and configure alert webhooks.</p>
+            <h1>DigitalOcean Domain Deployment Manager</h1>
+            <p>Manage Nginx virtual hosts, deploy static <code class="mono">dist/</code> sites, automate DigitalOcean wildcard DNS &amp; Let's Encrypt SSL, and configure alert webhooks.</p>
           </div>
         </div>
 
         <div class="card" style="padding:14px 20px;">
           <div class="card-header" style="margin-bottom:0;">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <h2>Web Stack Status</h2>
+              <h2>DigitalOcean Web Stack Status</h2>
               <div id="nginx-status-badges" class="btn-row"></div>
             </div>
             <div class="btn-row">
@@ -2062,7 +2107,7 @@
           </div>
         </div>
 
-        <div class="subtabs" role="tablist" aria-label="Web and Nginx sections">
+        <div class="subtabs" role="tablist" aria-label="DigitalOcean Web and Nginx sections">
           <button type="button" class="subtab-btn active" data-infra-tab="sites">Sites &amp; SSL</button>
           <button type="button" class="subtab-btn" data-infra-tab="deploy">Deploy Site / dist</button>
           <button type="button" class="subtab-btn" data-infra-tab="wildcard">Wildcard DNS &amp; SSL</button>
@@ -2143,7 +2188,14 @@
               </div>
             </div>
 
-            <div class="form-grid" style="align-items:end;">
+            <div class="form-grid" style="grid-template-columns:1fr 1fr 1.2fr;align-items:end;">
+              <div>
+                <label for="ng-dns-provider">Auto-Point DigitalOcean DNS</label>
+                <select id="ng-dns-provider">
+                  <option value="none">Manual (DNS A record already points here)</option>
+                  <option value="digitalocean">DigitalOcean API (Auto-sync A / wildcard to this server)</option>
+                </select>
+              </div>
               <div>
                 <label for="ng-ssl-email">Let's Encrypt Email (Optional, recommended for expiry notices)</label>
                 <input id="ng-ssl-email" type="text" placeholder="admin@example.com" />
@@ -2172,9 +2224,7 @@
             <p style="margin:0 0 12px;color:var(--muted);font-size:0.84rem;">
               Keep your domain and nameservers 100% on DigitalOcean. Delegate only <code class="mono">_acme-challenge.&lt;domain&gt;</code> once in DigitalOcean DNS so Bastion issues &amp; auto-renews dual-SAN wildcard certificates locally on port 53 with <strong>zero DigitalOcean API tokens</strong> stored on this machine.
             </p>
-            <div id="zt-token-warning" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--amber, #d97706);background:rgba(217,119,6,0.08);font-size:0.83rem;">
-              <strong>Security Tip:</strong> A DigitalOcean API token file (<code class="mono">/etc/letsencrypt/secrets/digitalocean.ini</code>) is currently saved on disk. Once your Zero-Token Wildcard SSL certificate succeeds below, click <strong>Wipe Saved DO Token</strong> in the card below so no DO credentials remain on this server.
-            </div>
+            <div id="zt-token-warning" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--amber, #d97706);background:rgba(217,119,6,0.08);font-size:0.83rem;"></div>
             <div class="form-grid">
               <div>
                 <label for="zt-base-domain">Base Domain (covers <code class="mono">domain</code> + <code class="mono">*.domain</code>)</label>
@@ -2299,6 +2349,520 @@
                 <thead><tr><th>Container</th><th>Image</th><th>User</th><th>Risk</th><th>Security Findings</th></tr></thead>
                 <tbody id="docker-audit-tbody"></tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: GODADDY DEPLOYMENT MANAGER -->
+      <section class="panel" id="panel-godaddy">
+        <div class="page-intro">
+          <div>
+            <h1>GoDaddy Deployment Manager</h1>
+            <p>Manage GoDaddy domains &amp; DNS records, deploy static <code class="mono">dist/</code> sites or reverse proxies to Nginx, and automate Wildcard / Zero-Token / HTTP-01 Let's Encrypt SSL.</p>
+          </div>
+        </div>
+
+        <div class="card" style="padding:14px 20px;">
+          <div class="card-header" style="margin-bottom:0;">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h2>GoDaddy Web Stack Status</h2>
+              <div id="gd-status-badges" class="btn-row"></div>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-gd-nginx-install" style="display:none;">⚡ One-Click Install Nginx &amp; Certbot</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-nginx-reload" style="display:none;">Test &amp; Reload</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-nginx-renew" style="display:none;">Renew All SSL</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-refresh">Refresh GoDaddy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="subtabs" role="tablist" aria-label="GoDaddy Deployment sections">
+          <button type="button" class="gd-subtab-btn active" data-gd-tab="sites">Sites &amp; SSL</button>
+          <button type="button" class="gd-subtab-btn" data-gd-tab="deploy">Deploy Site / dist</button>
+          <button type="button" class="gd-subtab-btn" data-gd-tab="wildcard">Wildcard DNS &amp; SSL</button>
+          <button type="button" class="gd-subtab-btn" data-gd-tab="dns">Account Domains &amp; DNS</button>
+        </div>
+
+        <!-- GODADDY SUBPANEL 1: SITES & SSL -->
+        <div class="gd-subpanel active" id="gd-sub-sites">
+          <div class="card">
+            <div class="card-header">
+              <h2>Configured Sites &amp; Domains (<code class="mono">/etc/nginx/sites-enabled</code>)</h2>
+              <button type="button" class="btn btn-primary btn-sm" onclick="switchGdSubtab('deploy')">+ Deploy New GoDaddy Domain / dist</button>
+            </div>
+            <div class="table-wrap" style="margin-bottom:16px;">
+              <table>
+                <thead><tr><th>Site File</th><th>Domain(s)</th><th>Mode &amp; Target</th><th>SSL / HTTPS</th><th>Actions</th></tr></thead>
+                <tbody id="gd-nginx-sites-tbody"></tbody>
+              </table>
+            </div>
+
+            <div id="gd-ssl-certs-list" style="margin-bottom:14px;"></div>
+
+            <details id="gd-nginx-routes-details">
+              <summary style="cursor:pointer;font-size:0.84rem;color:var(--muted);font-weight:600;padding:4px 0;">Reverse Proxy Location Blocks</summary>
+              <div class="table-wrap" style="max-height:320px;overflow-y:auto;margin-top:8px;">
+                <table>
+                  <thead><tr><th>Site File</th><th>Server Name</th><th>Location</th><th>Proxy Target</th></tr></thead>
+                  <tbody id="gd-nginx-routes-tbody"></tbody>
+                </table>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- GODADDY SUBPANEL 2: DEPLOY SITE / DIST -->
+        <div class="gd-subpanel" id="gd-sub-deploy">
+          <div class="card">
+            <div class="card-header">
+              <h2>One-Click GoDaddy Domain, <code class="mono">dist</code> &amp; HTTPS Setup</h2>
+              <span class="badge badge-pass">GoDaddy DNS + Nginx + SSL</span>
+            </div>
+            <p style="margin:0 0 14px;color:var(--muted);font-size:0.84rem;">
+              Optionally auto-point your GoDaddy DNS <code class="mono">A</code> record (or wildcard) to this server, create the <code class="mono">dist/</code> build folder or reverse proxy in Nginx, reuse any matching wildcard SSL cert (or run HTTP-01), and open ports 80/443.
+            </p>
+            <div class="form-grid">
+              <div>
+                <label for="gd-deploy-domain">Domain Name(s)</label>
+                <input id="gd-deploy-domain" type="text" placeholder="example.com (or app.example.com, *.app.example.com)" />
+              </div>
+              <div>
+                <label for="gd-deploy-mode">Site Mode</label>
+                <select id="gd-deploy-mode">
+                  <option value="static">Static / dist Build (SPA / Frontend)</option>
+                  <option value="proxy">Reverse Proxy (Backend Port / URL)</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="gd-deploy-static-fields">
+              <div class="form-grid">
+                <div>
+                  <label for="gd-deploy-root-dir">Dist / Web Root Directory</label>
+                  <input id="gd-deploy-root-dir" type="text" placeholder="/var/www/example.com/dist" />
+                </div>
+                <div>
+                  <label for="gd-deploy-api-proxy">Optional <code class="mono">/api/</code> Backend Proxy</label>
+                  <input id="gd-deploy-api-proxy" type="text" placeholder="http://127.0.0.1:3000 (leave blank for pure static)" />
+                </div>
+              </div>
+              <div class="field">
+                <label class="checkbox-row"><input type="checkbox" id="gd-deploy-spa" checked /> SPA Router Fallback (<code class="mono">try_files $uri $uri/ /index.html</code>)</label>
+              </div>
+            </div>
+
+            <div id="gd-deploy-proxy-fields" style="display:none;">
+              <div class="field">
+                <label for="gd-deploy-proxy-url">Upstream Proxy Target</label>
+                <input id="gd-deploy-proxy-url" type="text" placeholder="http://127.0.0.1:3000" />
+              </div>
+            </div>
+
+            <div class="form-grid" style="align-items:end;">
+              <div>
+                <label for="gd-deploy-email">Let's Encrypt Email (Optional, recommended for expiry notices)</label>
+                <input id="gd-deploy-email" type="text" placeholder="admin@example.com" />
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:2px;">
+                <div>
+                  <label class="checkbox-row"><input type="checkbox" id="gd-deploy-sync-dns" checked /> Auto-point GoDaddy DNS <code class="mono">A</code> record to this server</label>
+                  <label class="checkbox-row" style="margin-top:6px;"><input type="checkbox" id="gd-deploy-include-www" /> Also sync <code class="mono">www</code> <code class="mono">A</code> record</label>
+                  <label class="checkbox-row" style="margin-top:6px;"><input type="checkbox" id="gd-deploy-enable-ssl" checked /> One-Click Free SSL (Let's Encrypt HTTPS + Auto-Redirect)</label>
+                  <label class="checkbox-row" style="margin-top:6px;"><input type="checkbox" id="gd-deploy-overwrite" /> Overwrite existing non-Bastion config if present</label>
+                </div>
+                <button type="button" class="btn btn-primary" id="btn-gd-deploy-site">🚀 Deploy GoDaddy Domain, dist &amp; SSL</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- GODADDY SUBPANEL 3: WILDCARD DNS & SSL -->
+        <div class="gd-subpanel" id="gd-sub-wildcard">
+          <div class="card" id="gd-zero-token-panel">
+            <div class="card-header">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h2>🛡️ Zero-Token Self-Hosted Wildcard SSL (GoDaddy NS Delegation — Recommended)</h2>
+                <span id="gd-zt-status-badge"></span>
+              </div>
+              <span class="badge badge-pass">Zero API Tokens on Server</span>
+            </div>
+            <p style="margin:0 0 12px;color:var(--muted);font-size:0.84rem;">
+              Keep your domain and nameservers 100% on GoDaddy. Delegate only <code class="mono">_acme-challenge.&lt;domain&gt;</code> once in GoDaddy DNS so Bastion issues &amp; auto-renews dual-SAN wildcard certificates locally on port 53 with <strong>zero GoDaddy API tokens</strong> stored on this machine.
+            </p>
+            <div id="gd-zt-token-warning" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--amber, #d97706);background:rgba(217,119,6,0.08);font-size:0.83rem;"></div>
+            <div class="form-grid">
+              <div>
+                <label for="gd-zt-domain">Base Domain (covers <code class="mono">domain</code> + <code class="mono">*.domain</code>)</label>
+                <input id="gd-zt-domain" type="text" placeholder="example.com or logs.example.com" />
+              </div>
+              <div>
+                <label for="gd-zt-ip">Server Public IPv4</label>
+                <input id="gd-zt-ip" type="text" placeholder="203.0.113.10" />
+              </div>
+              <div>
+                <label for="gd-zt-email">Let's Encrypt Email (Optional)</label>
+                <input id="gd-zt-email" type="text" placeholder="admin@example.com" />
+              </div>
+            </div>
+            <div style="margin-bottom:10px;">
+              <label class="checkbox-row"><input type="checkbox" id="gd-zt-force" /> Force reissue (<code class="mono">--force-renewal</code>)</label>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary" id="btn-gd-zt-prepare">1. Enable Port-53 Responder &amp; Show GoDaddy DNS Records</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-zt-verify">2. ✓ Verify GoDaddy NS Delegation Live</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-gd-zt-issue">3. 🚀 Issue Zero-Token Wildcard SSL + Nginx Routing</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-zt-auto">⚡ Auto-Delegate via GoDaddy Token &amp; Issue</button>
+            </div>
+            <div id="gd-zt-records-box" style="margin-top:14px;display:none;"></div>
+            <div id="gd-zt-verify-box" style="margin-top:14px;display:none;"></div>
+          </div>
+
+          <div class="card" id="gd-complete-setup-card">
+            <div class="card-header">
+              <h2>🔑 Alternative: Wildcard DNS &amp; SSL via GoDaddy API Token</h2>
+              <span class="badge badge-info">Non-destructive · Full DNS + Nginx + SSL</span>
+            </div>
+            <p style="margin:0 0 14px;color:var(--muted);font-size:0.84rem;">
+              Automates GoDaddy <code class="mono">A</code> + <code class="mono">*.wildcard</code> DNS sync &amp; <code class="mono">CNAME</code> cleanup, issues a dual-SAN wildcard certificate via built-in GoDaddy DNS-01 hooks (or Zero-Token delegation), configures Nginx (<code class="mono">Auto</code>, <code class="mono">dist/</code>, or reverse proxy), and verifies end-to-end. Saved tokens live <code class="mono">0600</code> at <code class="mono">/etc/letsencrypt/secrets/godaddy.ini</code> and can be wiped anytime.
+            </p>
+            <div id="gd-api-error-banner" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--danger-fg);background:rgba(239,68,68,0.08);font-size:0.83rem;color:var(--danger-fg);"></div>
+
+            <div class="form-grid">
+              <div>
+                <label for="gd-setup-domain">Base Domain or Subdomain (covers <code class="mono">domain</code> + <code class="mono">*.domain</code>)</label>
+                <input id="gd-setup-domain" type="text" placeholder="example.com or logs.example.com" />
+              </div>
+              <div>
+                <label for="gd-setup-ip">Server Public IPv4</label>
+                <input id="gd-setup-ip" type="text" placeholder="203.0.113.10" />
+              </div>
+              <div>
+                <label for="gd-token-input">GoDaddy API Token (<code class="mono">gd_pat_...</code> or <code class="mono">KEY:SECRET</code>)</label>
+                <input id="gd-token-input" type="password" autocomplete="off" placeholder="gd_pat_... or API_KEY:API_SECRET (stored 0600 at /etc/letsencrypt/secrets/godaddy.ini)" />
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div>
+                <label for="gd-ssl-strategy">SSL &amp; DNS Strategy</label>
+                <select id="gd-ssl-strategy">
+                  <option value="wildcard_godaddy">GoDaddy Wildcard DNS-01 (domain + *.domain)</option>
+                  <option value="wildcard_zero_token">Zero-Token Wildcard SSL via GoDaddy NS Delegation</option>
+                  <option value="standard_http">Single-Domain Let's Encrypt HTTP-01 (no wildcard)</option>
+                </select>
+              </div>
+              <div>
+                <label for="gd-site-mode">Nginx Site Mode</label>
+                <select id="gd-site-mode">
+                  <option value="auto">Auto (Keep Existing Nginx or Create Static dist/)</option>
+                  <option value="static">Static / dist Build (SPA / Frontend)</option>
+                  <option value="proxy">Reverse Proxy (Backend Port / URL)</option>
+                  <option value="existing">Update Existing Nginx Site Only</option>
+                </select>
+              </div>
+              <div>
+                <label for="gd-setup-email">Let's Encrypt Email (Optional)</label>
+                <input id="gd-setup-email" type="text" placeholder="admin@example.com" />
+              </div>
+            </div>
+
+            <div class="form-grid" style="grid-template-columns:1fr 2fr;align-items:end;">
+              <div>
+                <label for="gd-prop-secs">DNS Propagation Wait (Seconds)</label>
+                <input id="gd-prop-secs" type="text" value="60" placeholder="60" />
+              </div>
+              <div class="btn-row" style="padding-bottom:6px;">
+                <label class="checkbox-row" id="gd-www-wrap" style="display:none;"><input type="checkbox" id="gd-include-www" checked /> Also sync <code class="mono">www</code> A record</label>
+                <label class="checkbox-row"><input type="checkbox" id="gd-force-renew" /> Force reissue (<code class="mono">--force-renewal</code>)</label>
+                <label class="checkbox-row" id="gd-autowipe-wrap"><input type="checkbox" id="gd-auto-wipe" /> Auto-wipe GoDaddy token after SSL setup</label>
+                <label class="checkbox-row"><input type="checkbox" id="gd-overwrite" /> Overwrite existing non-Bastion Nginx config</label>
+              </div>
+            </div>
+
+            <div id="gd-static-fields" style="display:none;">
+              <div class="form-grid">
+                <div>
+                  <label for="gd-root-dir">Dist / Web Root Directory</label>
+                  <input id="gd-root-dir" type="text" placeholder="/var/www/example.com/dist" />
+                </div>
+                <div>
+                  <label for="gd-api-proxy">Optional <code class="mono">/api/</code> Backend Proxy</label>
+                  <input id="gd-api-proxy" type="text" placeholder="http://127.0.0.1:3000 (leave blank for pure static)" />
+                </div>
+              </div>
+              <div class="field">
+                <label class="checkbox-row"><input type="checkbox" id="gd-spa-fallback" checked /> SPA Router Fallback (<code class="mono">try_files $uri $uri/ /index.html</code>)</label>
+              </div>
+            </div>
+
+            <div id="gd-proxy-fields" style="display:none;">
+              <div class="field">
+                <label for="gd-proxy-url">Upstream Proxy Target</label>
+                <input id="gd-proxy-url" type="text" placeholder="http://127.0.0.1:3000" />
+              </div>
+            </div>
+
+            <div class="btn-row" style="margin-top:4px;">
+              <button type="button" class="btn btn-primary" id="btn-gd-complete-setup">🚀 One-Click Wildcard DNS + SSL + Nginx Routing</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-save-token">Save &amp; Verify GoDaddy Token</button>
+              <button type="button" class="btn btn-sm btn-danger" id="btn-gd-wipe-token" disabled>🗑️ Wipe Saved GoDaddy Token</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-sync-dns">Sync A + *.wildcard DNS</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-inspect-top">Inspect GoDaddy DNS Records</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-verify">✓ Verify DNS, SANs &amp; HTTPS</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-dry-run">Test Auto-Renewal (--dry-run)</button>
+            </div>
+
+            <div id="gd-verify-box" style="margin-top:14px;display:none;"></div>
+          </div>
+        </div>
+
+        <!-- GODADDY SUBPANEL 4: ACCOUNT DOMAINS & DNS ZONE MANAGER -->
+        <div class="gd-subpanel" id="gd-sub-dns">
+          <div class="card">
+            <div class="card-header">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <h2>🌍 GoDaddy Account Domains</h2>
+                <span class="badge badge-info" id="gd-domains-count-badge">0 domain(s)</span>
+              </div>
+              <button type="button" class="btn btn-sm" id="btn-gd-refresh-domains">Refresh Domains</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Domain</th><th>Status</th><th>Nameservers</th><th>Expires</th><th>Settings</th><th>Actions</th></tr></thead>
+                <tbody id="gd-domains-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card" id="gd-dns-manager-card">
+            <div class="card-header">
+              <h2>📋 GoDaddy DNS Zone Record Manager</h2>
+            </div>
+            <div class="form-grid" style="grid-template-columns:2fr 1fr auto;align-items:end;">
+              <div>
+                <label for="gd-rec-domain">Domain / Zone</label>
+                <input id="gd-rec-domain" type="text" placeholder="example.com" />
+              </div>
+              <div style="padding-bottom:6px;">
+                <label class="checkbox-row"><input type="checkbox" id="gd-rec-filter" /> Filter to subdomain</label>
+              </div>
+              <div style="padding-bottom:2px;">
+                <button type="button" class="btn btn-sm" id="btn-gd-inspect-records">Inspect DNS Records</button>
+              </div>
+            </div>
+
+            <div style="border-top:1px solid var(--border);margin:14px 0;padding-top:14px;">
+              <div style="font-size:0.84rem;font-weight:600;margin-bottom:8px;">Add or Update DNS Record</div>
+              <div class="form-grid" style="grid-template-columns:110px 1fr 1.6fr 100px auto;align-items:end;">
+                <div>
+                  <label for="gd-add-type">Type</label>
+                  <select id="gd-add-type">
+                    <option value="A">A</option>
+                    <option value="AAAA">AAAA</option>
+                    <option value="CNAME">CNAME</option>
+                    <option value="TXT">TXT</option>
+                    <option value="NS">NS</option>
+                    <option value="MX">MX</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="gd-add-name">Host Name</label>
+                  <input id="gd-add-name" type="text" placeholder="@ or sub or *.sub" />
+                </div>
+                <div>
+                  <label for="gd-add-data">Value / Target Data</label>
+                  <input id="gd-add-data" type="text" placeholder="203.0.113.10 or target.example.com" />
+                </div>
+                <div>
+                  <label for="gd-add-ttl">TTL (s)</label>
+                  <input id="gd-add-ttl" type="text" value="600" placeholder="600" />
+                </div>
+                <div class="btn-row" style="padding-bottom:2px;">
+                  <label class="checkbox-row" style="margin-right:6px;"><input type="checkbox" id="gd-add-append" /> Append</label>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-gd-save-record">Save Record</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="gd-records-box" style="margin-top:12px;">
+              <div style="font-size:0.82rem;color:var(--muted);">Save your GoDaddy token on the <strong>Wildcard DNS &amp; SSL</strong> tab and click <strong>Inspect DNS Records</strong> (or <strong>🔍 DNS Records</strong> next to any domain above).</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: LOCAL LAN & OFFLINE SSL MANAGER -->
+      <section class="panel" id="panel-local">
+        <div class="page-intro">
+          <div>
+            <h1>Local LAN &amp; Offline SSL Manager</h1>
+            <p>Run completely offline or on private office LANs: issue trusted internal HTTPS certificates via Bastion's built-in Root CA, deploy <code class="mono">.lan</code> / LAN IP Nginx sites, scope UFW to trusted office subnets, and install local <code class="mono">.deb</code> packages.</p>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-sm" id="btn-local-refresh">Refresh Local Env</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h2>🏢 Local Server &amp; Air-Gap Controls</h2>
+              <div id="local-env-badges" class="btn-row"></div>
+            </div>
+            <div class="btn-row">
+              <label class="checkbox-row" style="margin-right:8px;"><input type="checkbox" id="local-offline-override" /> Force Air-Gapped Offline Guard</label>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-local-save-offline">Save Offline Guard</button>
+            </div>
+          </div>
+          <div class="form-grid" style="grid-template-columns:1.5fr 1fr auto;align-items:end;">
+            <div>
+              <label for="local-ufw-subnet">Trusted Office / LAN Subnet CIDR (UFW Perimeter)</label>
+              <input id="local-ufw-subnet" type="text" placeholder="192.168.1.0/24 or 10.0.0.0/8" />
+            </div>
+            <div>
+              <label for="local-ufw-port">Optional TCP Port (leave blank for all LAN ports)</label>
+              <input id="local-ufw-port" type="text" placeholder="e.g. 443 or 22 (blank = all)" />
+            </div>
+            <div style="padding-bottom:2px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-local-allow-lan">🧱 Allow LAN Subnet in UFW</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h2>🔐 Built-in Local Internal Root CA &amp; Offline SAN Certificates</h2>
+              <span id="local-ca-badge"></span>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-local-ca-download" style="display:none;">⬇ Download Root CA (.crt)</button>
+            </div>
+          </div>
+          <div id="local-ca-info" style="font-size:0.83rem;color:var(--muted);margin-bottom:12px;"></div>
+          <div class="form-grid" style="grid-template-columns:1.4fr 1.4fr 120px auto;align-items:end;">
+            <div>
+              <label for="local-ca-cn">Root CA Common Name</label>
+              <input id="local-ca-cn" type="text" value="Bastion Local Internal Root CA" />
+            </div>
+            <div>
+              <label for="local-ca-org">Organization</label>
+              <input id="local-ca-org" type="text" value="Bastion-RS Local Infrastructure" />
+            </div>
+            <div>
+              <label for="local-ca-days">Validity (Days)</label>
+              <input id="local-ca-days" type="text" value="3650" />
+            </div>
+            <div style="padding-bottom:2px;">
+              <button type="button" class="btn btn-sm" id="btn-local-ca-init">Initialize / Regenerate Root CA</button>
+            </div>
+          </div>
+
+          <div style="border-top:1px solid var(--border);margin:14px 0;padding-top:14px;">
+            <div style="font-size:0.85rem;font-weight:600;margin-bottom:8px;">Issue Standalone Offline SAN HTTPS Certificate (DNS + IPv4)</div>
+            <div class="form-grid" style="grid-template-columns:1fr 2fr 120px auto;align-items:end;">
+              <div>
+                <label for="local-cert-name">Certificate Name</label>
+                <input id="local-cert-name" type="text" placeholder="e.g. office-lan" />
+              </div>
+              <div>
+                <label for="local-cert-targets">LAN Hostnames &amp; IPv4s (comma-separated)</label>
+                <input id="local-cert-targets" type="text" placeholder="erp.lan, *.office.lan, 192.168.1.50" />
+              </div>
+              <div>
+                <label for="local-cert-days">Valid Days</label>
+                <input id="local-cert-days" type="text" value="825" />
+              </div>
+              <div style="padding-bottom:2px;">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-local-issue-cert">🔐 Issue Offline Cert</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Name</th><th>DNS SANs</th><th>IPv4 SANs</th><th>Certificate Path</th><th>Expires</th></tr></thead>
+              <tbody id="local-certs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>🌐 One-Click Local LAN Site (<code class="mono">dist/</code> or Proxy) + Offline HTTPS</h2>
+            <span class="badge badge-pass">100% Offline · Zero Let's Encrypt Required</span>
+          </div>
+          <div class="form-grid">
+            <div>
+              <label for="local-site-hosts">LAN Hostname(s) and/or IPv4(s)</label>
+              <input id="local-site-hosts" type="text" placeholder="app.lan, 192.168.1.50" />
+            </div>
+            <div>
+              <label for="local-site-mode">Site Mode</label>
+              <select id="local-site-mode">
+                <option value="static">Static / dist Build (SPA / Frontend)</option>
+                <option value="proxy">Reverse Proxy (Local Backend Port / URL)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="local-site-static-fields">
+            <div class="form-grid">
+              <div>
+                <label for="local-site-root">Dist / Web Root Directory</label>
+                <input id="local-site-root" type="text" placeholder="/var/www/app.lan/dist" />
+              </div>
+              <div>
+                <label for="local-site-api-proxy">Optional <code class="mono">/api/</code> Backend Proxy</label>
+                <input id="local-site-api-proxy" type="text" placeholder="http://127.0.0.1:3000" />
+              </div>
+            </div>
+            <div class="field">
+              <label class="checkbox-row"><input type="checkbox" id="local-site-spa" checked /> SPA Router Fallback (<code class="mono">try_files $uri $uri/ /index.html</code>)</label>
+            </div>
+          </div>
+
+          <div id="local-site-proxy-fields" style="display:none;">
+            <div class="field">
+              <label for="local-site-proxy-url">Upstream Proxy Target</label>
+              <input id="local-site-proxy-url" type="text" placeholder="http://127.0.0.1:3000" />
+            </div>
+          </div>
+
+          <div class="btn-row" style="justify-content:space-between;margin-top:8px;">
+            <div class="btn-row">
+              <label class="checkbox-row"><input type="checkbox" id="local-site-ssl" checked /> Issue &amp; Attach Local Root CA HTTPS</label>
+              <label class="checkbox-row"><input type="checkbox" id="local-site-hosts-entry" checked /> Add hostname to <code class="mono">/etc/hosts</code></label>
+              <label class="checkbox-row"><input type="checkbox" id="local-site-overwrite" /> Overwrite existing non-Bastion config</label>
+            </div>
+            <button type="button" class="btn btn-primary" id="btn-local-deploy-site">🚀 Deploy Local LAN Site &amp; Offline HTTPS</button>
+          </div>
+
+          <div class="table-wrap" style="margin-top:16px;">
+            <table>
+              <thead><tr><th>Site File</th><th>Domain(s) / IP</th><th>Mode &amp; Target</th><th>SSL / HTTPS</th><th>Actions</th></tr></thead>
+              <tbody id="local-nginx-sites-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>📦 Offline <code class="mono">.deb</code> Package Installer (Air-Gapped Servers)</h2>
+            <button type="button" class="btn btn-sm" onclick="switchTab('ftp')">📂 Open FTP to Upload .deb</button>
+          </div>
+          <p style="margin:0 0 12px;color:var(--muted);font-size:0.84rem;">
+            On air-gapped servers without internet access, upload <code class="mono">.deb</code> packages via Bastion's Dual-Pane FTP (e.g., to <code class="mono">/tmp/</code>) and install them locally with <code class="mono">dpkg -i</code>.
+          </p>
+          <div class="form-grid" style="grid-template-columns:2fr auto;align-items:end;">
+            <div>
+              <label for="local-deb-path">Server Path to <code class="mono">.deb</code> Package</label>
+              <input id="local-deb-path" type="text" placeholder="/tmp/package_name_amd64.deb" />
+            </div>
+            <div style="padding-bottom:2px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-local-install-deb">📦 Install Local .deb</button>
             </div>
           </div>
         </div>
@@ -2672,6 +3236,17 @@
         p.classList.toggle('active', p.id === 'infra-sub-' + name);
       });
     }
+    document.querySelectorAll('.gd-subtab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchGdSubtab(btn.dataset.gdTab));
+    });
+    function switchGdSubtab(name) {
+      document.querySelectorAll('.gd-subtab-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.gdTab === name);
+      });
+      document.querySelectorAll('.gd-subpanel').forEach((p) => {
+        p.classList.toggle('active', p.id === 'gd-sub-' + name);
+      });
+    }
 
     // Loaders
     async function loadOverview() {
@@ -2809,7 +3384,9 @@
         processes: 'Process Explorer (htop)',
         docker: 'Docker Management',
         databases: 'Database Backups & Restore',
-        infra: 'Web, Nginx & SSL',
+        infra: 'DigitalOcean Domain Deployment Manager',
+        godaddy: 'GoDaddy Deployment Manager',
+        local: 'Local LAN & Offline SSL Manager',
         backups: 'Backups & Activity'
       };
       document.querySelectorAll('nav.tabs button').forEach((b) => {
@@ -3772,7 +4349,83 @@
       }
     }
 
-    // --- Infra (Nginx, SSL, Docker) & Webhook Alerts ---
+    // --- Infra (DigitalOcean Domain Deployment Manager, Nginx, SSL, Docker) & Webhook Alerts ---
+    let cachedNginxOverview = null;
+    function renderNginxSitesAndRoutes(ng, opts) {
+      const { sitesTbodyId, certsElId, routesTbodyId, routesDetailsId, provider } = opts;
+      const sitesTbody = document.getElementById(sitesTbodyId);
+      if (sitesTbody) {
+        if (!ng.nginx_installed) {
+          sitesTbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Nginx is not installed yet — click <strong>⚡ One-Click Install Nginx &amp; Certbot</strong> or deploy a domain.</td></tr>';
+        } else if (!ng.sites || !ng.sites.length) {
+          sitesTbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No Nginx sites enabled in /etc/nginx/sites-enabled/. Deploy a domain &amp; dist folder to add your first site.</td></tr>';
+        } else {
+          sitesTbody.innerHTML = ng.sites.map((s) => {
+            const isStatic = s.mode === 'static' || s.mode === 'static+proxy';
+            const modeBadge = s.mode === 'static' ? 'badge-info' : s.mode === 'static+proxy' ? 'badge-pass' : 'badge-muted';
+            const sslHtml = s.ssl_enabled
+              ? `<span class="badge badge-pass">🔒 HTTPS</span>${s.ssl_expiry ? `<div class="mono" style="font-size:0.74rem;color:var(--muted);margin-top:3px;">Exp: ${esc(s.ssl_expiry)}</div>` : ''}`
+              : `<span class="badge badge-warn">HTTP ONLY</span>`;
+            const canIssueSsl = s.domains && s.domains !== '_';
+            const firstDomain = (s.domains || '').split(/[\s,]+/).find((d) => d && d !== '_' && !d.startsWith('*.')) || '';
+            const hasWildcardAlready = (s.domains || '').includes('*.');
+            const wildFn = provider === 'gd' ? 'prefillGoDaddyWildcard' : 'prefillWildcard';
+            return `
+              <tr>
+                <td class="mono"><strong>${esc(s.file)}</strong></td>
+                <td class="mono">${esc(s.domains)}</td>
+                <td>
+                  <span class="badge ${modeBadge}">${esc(s.mode.toUpperCase())}</span>
+                  <div class="mono" style="font-size:0.78rem;margin-top:3px;color:var(--accent);">${esc(s.target)}</div>
+                  ${s.api_proxy ? `<div class="mono" style="font-size:0.74rem;color:var(--muted);">/api/ → ${esc(s.api_proxy)}</div>` : ''}
+                </td>
+                <td>${sslHtml}</td>
+                <td>
+                  <div class="btn-row">
+                    ${canIssueSsl ? `<button class="btn btn-sm ${s.ssl_enabled ? '' : 'btn-primary'}" onclick="issueSiteSsl('${esc(s.domains)}')">${s.ssl_enabled ? 'Re-issue SSL' : '🔒 Issue SSL'}</button>` : ''}
+                    ${firstDomain && !hasWildcardAlready ? `<button class="btn btn-sm" onclick="${wildFn}('${esc(firstDomain)}')">⚡ Wildcard</button>` : ''}
+                    ${isStatic ? `<button class="btn btn-sm" onclick="openDistInFtp('${esc(s.target)}')">📂 Upload dist</button>` : ''}
+                    ${isStatic ? `<button class="btn btn-sm" onclick="openDistDrop('${esc(s.target)}','${esc(s.file)} dist release')">🔗 Drop Link</button>` : ''}
+                    <button class="btn btn-sm" onclick="openNginxConfigModal('${esc(s.file)}')">Config</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteNginxSite('${esc(s.file)}')">Remove</button>
+                  </div>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      const certsEl = document.getElementById(certsElId);
+      if (certsEl) {
+        if (ng.certs && ng.certs.length) {
+          certsEl.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;font-weight:600;">SSL Certificates</div>` +
+            ng.certs.map((c) => `<div style="display:flex;justify-content:space-between;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px 12px;margin-bottom:6px;font-size:0.83rem;"><span class="mono">🔒 ${esc(c.path)}</span><span class="badge badge-info mono">Expires: ${esc(c.not_after)}</span></div>`).join('');
+        } else {
+          certsEl.innerHTML = '<div style="font-size:0.82rem;color:var(--muted);">No SSL certificates detected in /etc/nginx/sites-enabled/.</div>';
+        }
+      }
+
+      const ngTbody = document.getElementById(routesTbodyId);
+      const ngDetails = document.getElementById(routesDetailsId);
+      if (ngTbody) {
+        if (!ng.nginx_installed || !ng.routes.length) {
+          if (ngDetails) ngDetails.open = false;
+          ngTbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No Nginx reverse proxy routes found.</td></tr>';
+        } else {
+          if (ngDetails) ngDetails.open = true;
+          ngTbody.innerHTML = ng.routes.map((r) => `
+            <tr>
+              <td class="mono">${esc(r.file)}</td>
+              <td class="mono">${esc(r.server_name)}</td>
+              <td class="mono"><strong>${esc(r.location)}</strong></td>
+              <td class="mono" style="color:var(--accent);">${esc(r.proxy_pass)}</td>
+            </tr>
+          `).join('');
+        }
+      }
+    }
+
     async function loadInfraAndAlerts() {
       const [ng, dk, al, mon, zt] = await Promise.all([
         api('/api/ops/nginx'),
@@ -3781,6 +4434,7 @@
         api('/api/ops/monitor'),
         api('/api/ops/nginx/zero-token')
       ]);
+      cachedNginxOverview = ng;
 
       const ztBadge = document.getElementById('zt-status-badge');
       const ztWarn = document.getElementById('zt-token-warning');
@@ -3790,7 +4444,17 @@
           : '<span class="badge badge-muted">NOT CONFIGURED</span>';
       }
       if (ztWarn && zt) {
-        ztWarn.style.display = zt.do_token_still_present ? '' : 'none';
+        if (zt.do_token_still_present) {
+          ztWarn.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <span><strong>Security Tip:</strong> A DigitalOcean API token file (<code class="mono">/etc/letsencrypt/secrets/digitalocean.ini</code>) is currently saved on disk. Once Zero-Token Wildcard SSL succeeds below, wipe it so zero DO credentials remain on this server.</span>
+              <button type="button" class="btn btn-sm btn-danger" onclick="wipeDoToken()">Wipe DO Token</button>
+            </div>
+          `;
+          ztWarn.style.display = '';
+        } else {
+          ztWarn.style.display = 'none';
+        }
       }
       if (zt && zt.domains && zt.domains.length && !document.getElementById('zt-base-domain').value.trim()) {
         document.getElementById('zt-base-domain').value = zt.domains[0].base_domain;
@@ -3825,69 +4489,54 @@
       document.getElementById('btn-nginx-renew').style.display = ng.certbot_installed ? '' : 'none';
       document.getElementById('btn-wc-delete-token').style.display = ng.do_token_configured ? '' : 'none';
 
-      const sitesTbody = document.getElementById('nginx-sites-tbody');
-      if (!ng.nginx_installed) {
-        sitesTbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">Nginx is not installed yet — click <strong>⚡ One-Click Install Nginx &amp; Certbot</strong> or deploy a domain above.</td></tr>';
-      } else if (!ng.sites || !ng.sites.length) {
-        sitesTbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No Nginx sites enabled in /etc/nginx/sites-enabled/. Use the form above to add your first domain &amp; dist folder.</td></tr>';
-      } else {
-        sitesTbody.innerHTML = ng.sites.map((s) => {
-          const isStatic = s.mode === 'static' || s.mode === 'static+proxy';
-          const modeBadge = s.mode === 'static' ? 'badge-info' : s.mode === 'static+proxy' ? 'badge-pass' : 'badge-muted';
-          const sslHtml = s.ssl_enabled
-            ? `<span class="badge badge-pass">🔒 HTTPS</span>${s.ssl_expiry ? `<div class="mono" style="font-size:0.74rem;color:var(--muted);margin-top:3px;">Exp: ${esc(s.ssl_expiry)}</div>` : ''}`
-            : `<span class="badge badge-warn">HTTP ONLY</span>`;
-          const canIssueSsl = s.domains && s.domains !== '_';
-          const firstDomain = (s.domains || '').split(/[\s,]+/).find((d) => d && d !== '_' && !d.startsWith('*.')) || '';
-          const hasWildcardAlready = (s.domains || '').includes('*.');
-          return `
-            <tr>
-              <td class="mono"><strong>${esc(s.file)}</strong></td>
-              <td class="mono">${esc(s.domains)}</td>
-              <td>
-                <span class="badge ${modeBadge}">${esc(s.mode.toUpperCase())}</span>
-                <div class="mono" style="font-size:0.78rem;margin-top:3px;color:var(--accent);">${esc(s.target)}</div>
-                ${s.api_proxy ? `<div class="mono" style="font-size:0.74rem;color:var(--muted);">/api/ → ${esc(s.api_proxy)}</div>` : ''}
-              </td>
-              <td>${sslHtml}</td>
-              <td>
-                <div class="btn-row">
-                  ${canIssueSsl ? `<button class="btn btn-sm ${s.ssl_enabled ? '' : 'btn-primary'}" onclick="issueSiteSsl('${esc(s.domains)}')">${s.ssl_enabled ? 'Re-issue SSL' : '🔒 Issue SSL'}</button>` : ''}
-                  ${firstDomain && !hasWildcardAlready ? `<button class="btn btn-sm" onclick="prefillWildcard('${esc(firstDomain)}')">⚡ Wildcard</button>` : ''}
-                  ${isStatic ? `<button class="btn btn-sm" onclick="openDistInFtp('${esc(s.target)}')">📂 Upload dist</button>` : ''}
-                  ${isStatic ? `<button class="btn btn-sm" onclick="openDistDrop('${esc(s.target)}','${esc(s.file)} dist release')">🔗 Drop Link</button>` : ''}
-                  <button class="btn btn-sm" onclick="openNginxConfigModal('${esc(s.file)}')">Config</button>
-                  <button class="btn btn-sm btn-danger" onclick="deleteNginxSite('${esc(s.file)}')">Remove</button>
-                </div>
-              </td>
-            </tr>
+      renderNginxSitesAndRoutes(ng, {
+        sitesTbodyId: 'nginx-sites-tbody',
+        certsElId: 'ssl-certs-list',
+        routesTbodyId: 'nginx-routes-tbody',
+        routesDetailsId: 'nginx-routes-details',
+        provider: 'do'
+      });
+      renderNginxSitesAndRoutes(ng, {
+        sitesTbodyId: 'gd-nginx-sites-tbody',
+        certsElId: 'gd-ssl-certs-list',
+        routesTbodyId: 'gd-nginx-routes-tbody',
+        routesDetailsId: 'gd-nginx-routes-details',
+        provider: 'gd'
+      });
+      renderNginxSitesAndRoutes(ng, {
+        sitesTbodyId: 'local-nginx-sites-tbody',
+        certsElId: '',
+        routesTbodyId: '',
+        routesDetailsId: '',
+        provider: 'local'
+      });
+
+      // Mirror Zero-Token status in GoDaddy Deployment Manager too
+      const gdZtBadge = document.getElementById('gd-zt-status-badge');
+      const gdZtWarn = document.getElementById('gd-zt-token-warning');
+      if (gdZtBadge && zt) {
+        gdZtBadge.innerHTML = zt.enabled && zt.domains && zt.domains.length
+          ? `<span class="badge badge-pass">RESPONDER ACTIVE (${esc((zt.domains || []).map((d) => d.base_domain).join(', '))})</span>`
+          : '<span class="badge badge-muted">NOT CONFIGURED</span>';
+      }
+      if (gdZtWarn && zt) {
+        if (zt.gd_token_still_present) {
+          gdZtWarn.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <span><strong>Security Tip:</strong> A GoDaddy API token file (<code class="mono">/etc/letsencrypt/secrets/godaddy.ini</code>) is currently saved on disk. Once Zero-Token Wildcard SSL succeeds, click <strong>Wipe GoDaddy Token</strong> so zero credentials remain on this server.</span>
+              <button type="button" class="btn btn-sm btn-danger" onclick="wipeGoDaddyToken()">Wipe GoDaddy Token</button>
+            </div>
           `;
-        }).join('');
+          gdZtWarn.style.display = '';
+        } else {
+          gdZtWarn.style.display = 'none';
+        }
       }
-
-      const certsEl = document.getElementById('ssl-certs-list');
-      if (ng.certs && ng.certs.length) {
-        certsEl.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;font-weight:600;">SSL Certificates</div>` +
-          ng.certs.map((c) => `<div style="display:flex;justify-content:space-between;background:var(--bg);border:1px solid var(--border);border-radius:7px;padding:8px 12px;margin-bottom:6px;font-size:0.83rem;"><span class="mono">🔒 ${esc(c.path)}</span><span class="badge badge-info mono">Expires: ${esc(c.not_after)}</span></div>`).join('');
-      } else {
-        certsEl.innerHTML = '<div style="font-size:0.82rem;color:var(--muted);">No SSL certificates detected in /etc/nginx/sites-enabled/.</div>';
+      if (zt && zt.domains && zt.domains.length && !document.getElementById('gd-zt-domain')?.value.trim()) {
+        document.getElementById('gd-zt-domain').value = zt.domains[0].base_domain;
       }
-
-      const ngTbody = document.getElementById('nginx-routes-tbody');
-      const ngDetails = document.getElementById('nginx-routes-details');
-      if (!ng.nginx_installed || !ng.routes.length) {
-        if (ngDetails) ngDetails.open = false;
-        ngTbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No Nginx reverse proxy routes found.</td></tr>';
-      } else {
-        if (ngDetails) ngDetails.open = true;
-        ngTbody.innerHTML = ng.routes.map((r) => `
-          <tr>
-            <td class="mono">${esc(r.file)}</td>
-            <td class="mono">${esc(r.server_name)}</td>
-            <td class="mono"><strong>${esc(r.location)}</strong></td>
-            <td class="mono" style="color:var(--accent);">${esc(r.proxy_pass)}</td>
-          </tr>
-        `).join('');
+      if (ng.public_ipv4 && !document.getElementById('gd-zt-ip')?.value.trim()) {
+        document.getElementById('gd-zt-ip').value = ng.public_ipv4;
       }
 
       const dkTbody = document.getElementById('docker-audit-tbody');
@@ -4048,7 +4697,8 @@
         loadBackupsAndActivity(), loadDrops(), loadPorts(),
         loadSudoPolicies(), loadHealthAndLogs(), loadInfraAndAlerts(),
         loadDatabases(), loadIntrusion(), loadProcesses(),
-        loadWireGuard(), loadFim(), loadManagedApps(), loadPm2()
+        loadWireGuard(), loadFim(), loadManagedApps(), loadPm2(),
+        loadGoDaddy(), loadEnvironmentAndLocal()
       ]);
       await loadGroups();
       if (!lastFtpListing) await loadFtpServer(document.getElementById('ftp-server-path').value || '/var/www');
@@ -4351,10 +5001,24 @@
     });
 
     function prefillWildcard(domain) {
+      document.getElementById('zt-base-domain').value = domain;
       document.getElementById('wc-base-domain').value = domain;
+      switchTab('infra');
       switchInfraSubtab('wildcard');
-      document.getElementById('wildcard-dns-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-      toast(`Pre-filled Wildcard DNS & SSL for ${domain}`);
+      document.getElementById('wildcard-dns-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast(`Pre-filled DigitalOcean Wildcard DNS & SSL for ${domain}`);
+    }
+
+    function prefillGoDaddyWildcard(domain) {
+      document.getElementById('gd-zt-domain').value = domain;
+      document.getElementById('gd-setup-domain').value = domain;
+      gdRootDirDirty = false;
+      const rEl = document.getElementById('gd-root-dir');
+      if (rEl) rEl.value = `/var/www/${domain}/dist`;
+      switchTab('godaddy');
+      switchGdSubtab('wildcard');
+      document.getElementById('gd-zero-token-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast(`Pre-filled GoDaddy Wildcard DNS & SSL for ${domain}`);
     }
 
     function renderWildcardVerifyReport(report, summaries = null) {
@@ -4666,8 +5330,7 @@
       document.getElementById('ng-proxy-fields').style.display = isStatic ? 'none' : '';
     });
 
-    document.getElementById('btn-nginx-install').addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
+    async function handleNginxInstall(btn) {
       const orig = btn.textContent;
       btn.disabled = true;
       btn.textContent = 'Installing Nginx & Certbot...';
@@ -4675,59 +5338,50 @@
       try {
         const res = await api('/api/ops/nginx/install', { method: 'POST' });
         toast(res.message);
-        await loadInfraAndAlerts();
-        await loadPorts();
-        await loadBackupsAndActivity();
+        await Promise.all([loadInfraAndAlerts(), loadGoDaddy(), loadPorts(), loadBackupsAndActivity()]);
       } catch (err) {
         toast(err.message, true);
       } finally {
         btn.disabled = false;
         btn.textContent = orig;
       }
-    });
+    }
 
-    document.getElementById('btn-wc-delete-token').addEventListener('click', async () => {
-      if (!confirm('Wipe the saved DigitalOcean API token (/etc/letsencrypt/secrets/digitalocean.ini) from this server? Existing SSL certificates remain valid, but automatic DNS-01 wildcard renewal will pause until a token is saved again.')) return;
-      try {
-        const res = await api('/api/ops/dns/do-token', { method: 'DELETE' });
-        toast(res.message);
-        await loadInfraAndAlerts();
-        await loadBackupsAndActivity();
-      } catch (err) {
-        toast(err.message, true);
-      }
-    });
-
-    document.getElementById('btn-nginx-reload').addEventListener('click', async () => {
+    async function handleNginxReload() {
       try {
         const res = await api('/api/ops/nginx/reload', { method: 'POST' });
         toast(res.message);
-        await loadInfraAndAlerts();
+        await Promise.all([loadInfraAndAlerts(), loadGoDaddy()]);
       } catch (err) {
         toast(err.message, true);
       }
-    });
+    }
 
-    document.getElementById('btn-nginx-renew').addEventListener('click', async (e) => {
-      const btn = e.currentTarget;
+    async function handleNginxRenewAll(btn) {
       const orig = btn.textContent;
       btn.disabled = true;
       btn.textContent = 'Renewing...';
       try {
         const res = await api('/api/ops/nginx/renew-ssl', { method: 'POST' });
         toast(res.message);
-        await loadInfraAndAlerts();
-        await loadBackupsAndActivity();
+        await Promise.all([loadInfraAndAlerts(), loadGoDaddy(), loadBackupsAndActivity()]);
       } catch (err) {
         toast(err.message, true);
       } finally {
         btn.disabled = false;
         btn.textContent = orig;
       }
-    });
+    }
 
-    document.getElementById('btn-wc-delete-token').addEventListener('click', async () => {
-      if (!confirm('Wipe the saved DigitalOcean API token (/etc/letsencrypt/secrets/digitalocean.ini) from this server? Existing SSL certificates remain valid, but automatic DNS-01 wildcard renewal will pause until a token is saved again.')) return;
+    document.getElementById('btn-nginx-install').addEventListener('click', (e) => handleNginxInstall(e.currentTarget));
+    document.getElementById('btn-gd-nginx-install')?.addEventListener('click', (e) => handleNginxInstall(e.currentTarget));
+    document.getElementById('btn-nginx-reload').addEventListener('click', handleNginxReload);
+    document.getElementById('btn-gd-nginx-reload')?.addEventListener('click', handleNginxReload);
+    document.getElementById('btn-nginx-renew').addEventListener('click', (e) => handleNginxRenewAll(e.currentTarget));
+    document.getElementById('btn-gd-nginx-renew')?.addEventListener('click', (e) => handleNginxRenewAll(e.currentTarget));
+
+    async function wipeDoToken() {
+      if (!confirm('Wipe the saved DigitalOcean API token (/etc/letsencrypt/secrets/digitalocean.ini) from this server? Existing SSL certificates remain valid, but automatic DO DNS-01 wildcard renewal will pause until a token is saved again.')) return;
       try {
         const res = await api('/api/ops/dns/do-token', { method: 'DELETE' });
         toast(res.message);
@@ -4736,7 +5390,9 @@
       } catch (err) {
         toast(err.message, true);
       }
-    });
+    }
+
+    document.getElementById('btn-wc-delete-token').addEventListener('click', wipeDoToken);
 
     document.getElementById('btn-ng-deploy').addEventListener('click', async (e) => {
       const domain = document.getElementById('ng-domain').value.trim();
@@ -4746,6 +5402,7 @@
       const proxy_url = mode === 'static'
         ? document.getElementById('ng-api-proxy').value.trim()
         : document.getElementById('ng-proxy-url').value.trim();
+      const dnsProvider = document.getElementById('ng-dns-provider')?.value || 'none';
       const enable_ssl = document.getElementById('ng-enable-ssl').checked;
       const ssl_email = document.getElementById('ng-ssl-email').value.trim();
       const overwrite_existing = document.getElementById('ng-overwrite').checked;
@@ -4757,18 +5414,26 @@
       const orig = btn.textContent;
       btn.disabled = true;
       btn.textContent = enable_ssl ? 'Deploying & issuing SSL...' : 'Deploying site...';
-      toast('Configuring Nginx site (and installing/issuing SSL if needed)...');
 
       try {
+        if (dnsProvider === 'digitalocean') {
+          const targetIp = (cachedNginxOverview && cachedNginxOverview.public_ipv4) || '';
+          if (!targetIp) throw new Error('Server Public IPv4 could not be auto-detected; sync DNS in Wildcard DNS & SSL first.');
+          const baseDom = domain.split(/[\s,]+/)[0].replace(/^\*\./, '');
+          toast(`Syncing DigitalOcean DNS for ${baseDom} -> ${targetIp}...`);
+          await api('/api/ops/dns/sync-wildcard', {
+            method: 'POST',
+            body: JSON.stringify({ base_domain: baseDom, target_ip: targetIp, token: '' })
+          });
+        }
+        toast('Configuring Nginx site (and installing/issuing SSL if needed)...');
         const res = await api('/api/ops/nginx/sites', {
           method: 'POST',
           body: JSON.stringify({ domain, mode, root_dir, spa_fallback, proxy_url, enable_ssl, ssl_email, overwrite_existing })
         });
         toast(res.message, enable_ssl && !res.ssl_issued);
         ngRootDirDirty = false;
-        await loadInfraAndAlerts();
-        await loadPorts();
-        await loadBackupsAndActivity();
+        await Promise.all([loadInfraAndAlerts(), loadGoDaddy(), loadPorts(), loadBackupsAndActivity()]);
       } catch (err) {
         toast(err.message, true);
       } finally {
@@ -5190,11 +5855,16 @@
       { label: 'Process Explorer — Live htop, Ports & Signals', keywords: 'process explorer htop cpu ram kill sigterm pid', run: () => switchTab('processes') },
       { label: 'Users & Sudo — Linux Users, Groups & Policies', keywords: 'users groups sudo ssh keys', run: () => switchTab('users') },
       { label: 'Folder Permissions — POSIX Access Explorer', keywords: 'permissions chmod chown acl', run: () => switchTab('permissions') },
-      { label: 'Web, Nginx & SSL — Configured Sites & Certs', keywords: 'nginx web ssl sites domains', run: () => { switchTab('infra'); switchInfraSubtab('sites'); } },
-      { label: 'Web, Nginx & SSL — Deploy New Domain / dist', keywords: 'deploy dist static proxy domain', run: () => { switchTab('infra'); switchInfraSubtab('deploy'); } },
-      { label: 'Web, Nginx & SSL — Wildcard DNS & Dual-SAN SSL', keywords: 'wildcard digitalocean dns letsencrypt', run: () => { switchTab('infra'); switchInfraSubtab('wildcard'); } },
-      { label: 'Web, Nginx & SSL — Zero-Token Wildcard SSL (NS Delegation)', keywords: 'zero token acme ns delegation port 53 wildcard ssl', run: () => { switchTab('infra'); switchInfraSubtab('wildcard'); document.getElementById('zero-token-wildcard-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
-      { label: 'Web, Nginx & SSL — Webhooks & Docker Audit', keywords: 'webhooks slack discord alerts audit', run: () => { switchTab('infra'); switchInfraSubtab('webhooks'); } },
+      { label: 'DigitalOcean Domain Deployment Manager — Sites & SSL', keywords: 'digitalocean nginx web ssl sites domains', run: () => { switchTab('infra'); switchInfraSubtab('sites'); } },
+      { label: 'DigitalOcean Domain Deployment Manager — Deploy Site / dist', keywords: 'digitalocean deploy dist static proxy domain', run: () => { switchTab('infra'); switchInfraSubtab('deploy'); } },
+      { label: 'DigitalOcean Domain Deployment Manager — Wildcard DNS & SSL', keywords: 'digitalocean wildcard dns letsencrypt', run: () => { switchTab('infra'); switchInfraSubtab('wildcard'); } },
+      { label: 'DigitalOcean Domain Deployment Manager — Zero-Token Wildcard SSL', keywords: 'digitalocean zero token acme ns delegation port 53 wildcard ssl', run: () => { switchTab('infra'); switchInfraSubtab('wildcard'); document.getElementById('zero-token-wildcard-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); } },
+      { label: 'DigitalOcean Domain Deployment Manager — Webhooks & Docker Audit', keywords: 'webhooks slack discord alerts audit', run: () => { switchTab('infra'); switchInfraSubtab('webhooks'); } },
+      { label: 'GoDaddy Deployment Manager — Sites & SSL', keywords: 'godaddy nginx web ssl sites domains', run: () => { switchTab('godaddy'); switchGdSubtab('sites'); } },
+      { label: 'GoDaddy Deployment Manager — Deploy Site / dist', keywords: 'godaddy deploy dist static proxy domain', run: () => { switchTab('godaddy'); switchGdSubtab('deploy'); } },
+      { label: 'GoDaddy Deployment Manager — Wildcard & Zero-Token SSL', keywords: 'godaddy wildcard dns ssl zero token ns delegation', run: () => { switchTab('godaddy'); switchGdSubtab('wildcard'); } },
+      { label: 'GoDaddy Deployment Manager — Account Domains & DNS Records', keywords: 'godaddy domains records zone dns a cname txt mx ns', run: () => { switchTab('godaddy'); switchGdSubtab('dns'); } },
+      { label: 'Local LAN & Offline SSL — Internal Root CA, LAN Sites & .deb Installer', keywords: 'local offline airgapped lan ca ssl internal certificate deb subnet', run: () => switchTab('local') },
       { label: 'File Transfer (FTP) — Local & Server Browser', keywords: 'ftp upload download files', run: () => switchTab('ftp') },
       { label: 'Release Drops — Shareable Upload Links', keywords: 'drops release devops upload', run: () => switchTab('drops') },
       { label: 'Health & Logs — CPU, RAM, Services & Fail2Ban', keywords: 'health cpu memory systemd logs fail2ban', run: () => switchTab('health') },
@@ -6560,6 +7230,959 @@
         await Promise.all([loadPm2(), loadBackupsAndActivity()]);
       } catch (err) {
         toast(err.message, true);
+      }
+    });
+
+    // --- GoDaddy Complete Domain, DNS & SSL Setup ---
+    function updateGoDaddyFormVisibility() {
+      const strat = document.getElementById('gd-ssl-strategy')?.value || 'wildcard_godaddy';
+      const mode = document.getElementById('gd-site-mode')?.value || 'auto';
+      const staticBox = document.getElementById('gd-static-fields');
+      const proxyBox = document.getElementById('gd-proxy-fields');
+      const wwwWrap = document.getElementById('gd-www-wrap');
+      const wipeWrap = document.getElementById('gd-autowipe-wrap');
+      if (staticBox) staticBox.style.display = mode === 'static' ? '' : 'none';
+      if (proxyBox) proxyBox.style.display = mode === 'proxy' ? '' : 'none';
+      if (wwwWrap) wwwWrap.style.display = strat === 'standard_http' ? '' : 'none';
+      if (wipeWrap) wipeWrap.style.display = strat !== 'standard_http' ? '' : 'none';
+    }
+
+    let gdRootDirDirty = false;
+    document.getElementById('gd-root-dir')?.addEventListener('input', () => {
+      gdRootDirDirty = document.getElementById('gd-root-dir').value.trim().length > 0;
+    });
+    document.getElementById('gd-setup-domain')?.addEventListener('input', () => {
+      if (gdRootDirDirty) return;
+      const raw = document.getElementById('gd-setup-domain').value.trim();
+      const clean = raw.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase().replace(/^\*\./, '');
+      const rEl = document.getElementById('gd-root-dir');
+      if (rEl) rEl.value = clean ? `/var/www/${clean}/dist` : '';
+    });
+    document.getElementById('gd-ssl-strategy')?.addEventListener('change', updateGoDaddyFormVisibility);
+    document.getElementById('gd-site-mode')?.addEventListener('change', updateGoDaddyFormVisibility);
+
+    function renderGoDaddyVerifyReport(report, summaries = null) {
+      const box = document.getElementById('gd-verify-box');
+      if (!box) return;
+      box.style.display = 'block';
+      const summaryHtml = summaries ? `
+        <div style="background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;font-size:0.82rem;line-height:1.5;">
+          <div><strong>1. GoDaddy DNS:</strong> ${esc(summaries.dns_summary)}</div>
+          <div><strong>2. SSL Certificate:</strong> ${esc(summaries.cert_summary)}</div>
+          <div><strong>3. Nginx Routing:</strong> ${esc(summaries.nginx_summary)}</div>
+        </div>
+      ` : '';
+      const rows = (report.checks || []).map((c) => `
+        <tr>
+          <td><strong>${esc(c.check)}</strong></td>
+          <td><span class="badge ${c.passed ? 'badge-pass' : 'badge-fail'}">${c.passed ? 'PASS' : 'FAIL'}</span></td>
+          <td class="mono" style="font-size:0.79rem;">${esc(c.detail)}</td>
+        </tr>
+      `).join('');
+      box.innerHTML = `
+        ${summaryHtml}
+        <div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;font-weight:600;">
+          Verification Scorecard for <span class="mono">${esc(report.base_domain)}</span>
+          <span class="badge ${report.all_passed ? 'badge-pass' : 'badge-warn'}" style="margin-left:6px;">${report.all_passed ? 'ALL CHECKS PASSED' : 'ATTENTION NEEDED'}</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Check</th><th>Status</th><th>Detail</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderGoDaddyRecordsBox(data) {
+      const box = document.getElementById('gd-records-box');
+      if (!box) return;
+      const recs = data.records || [];
+      if (!recs.length) {
+        box.innerHTML = `<div style="font-size:0.82rem;color:var(--muted);">No matching DNS records found in GoDaddy zone <code class="mono">${esc(data.zone)}</code>.</div>`;
+        return;
+      }
+      const counts = {};
+      recs.forEach((r) => {
+        const k = `${r.record_type}:${r.name}`;
+        counts[k] = (counts[k] || 0) + 1;
+      });
+      box.innerHTML = `
+        <div style="font-size:0.82rem;color:var(--muted);margin-bottom:8px;font-weight:600;">
+          GoDaddy DNS Zone: <code class="mono">${esc(data.zone)}</code> (${recs.length} record(s))
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Type</th><th>Name</th><th>FQDN</th><th>Data / Value</th><th>TTL</th><th>Action</th></tr></thead>
+            <tbody>
+              ${recs.map((r) => {
+                const locked = r.record_type === 'NS' && r.name === '@';
+                const isMulti = r.record_type === 'A' && counts[`${r.record_type}:${r.name}`] > 1;
+                return `<tr>
+                  <td><span class="badge badge-info">${esc(r.record_type)}</span></td>
+                  <td class="mono"><strong>${esc(r.name)}</strong> ${isMulti ? '<span class="badge badge-warn">DUPLICATE</span>' : ''}</td>
+                  <td class="mono" style="font-size:0.79rem;color:var(--muted);">${esc(r.fqdn)}</td>
+                  <td class="mono" style="word-break:break-all;">${r.priority != null ? `<span class="badge badge-muted">prio ${r.priority}</span> ` : ''}${esc(r.data)}</td>
+                  <td class="mono">${esc(r.ttl)}</td>
+                  <td>${locked ? '<span style="font-size:0.75rem;color:var(--muted);">Protected</span>' : `<button type="button" class="btn btn-sm btn-danger" onclick="deleteGoDaddyRecord('${esc(data.zone)}','${esc(r.record_type)}','${esc(r.name)}','${esc(r.data)}')">Delete</button>`}</td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    async function loadGoDaddy() {
+      try {
+        const ov = await api('/api/ops/godaddy');
+        const badgesEl = document.getElementById('gd-status-badges');
+        if (badgesEl) {
+          badgesEl.innerHTML = `
+            <span class="badge ${ov.token_configured ? 'badge-pass' : 'badge-warn'}">${ov.token_configured ? `GODADDY TOKEN (${esc(ov.token_masked || 'ok')})` : 'TOKEN NOT SET'}</span>
+            <span class="badge ${ov.nginx_installed ? 'badge-pass' : 'badge-warn'}">${ov.nginx_installed ? 'NGINX INSTALLED' : 'NGINX MISSING'}</span>
+            ${ov.nginx_installed ? `<span class="badge ${ov.nginx_running ? 'badge-pass' : 'badge-fail'}">${ov.nginx_running ? 'RUNNING' : 'STOPPED'}</span>` : ''}
+            <span class="badge ${ov.certbot_installed ? 'badge-pass' : 'badge-warn'}">${ov.certbot_installed ? 'CERTBOT READY' : 'CERTBOT MISSING'}</span>
+            ${ov.public_ipv4 ? `<span class="badge badge-info mono">IP ${esc(ov.public_ipv4)}</span>` : ''}
+          `;
+        }
+        const errBanner = document.getElementById('gd-api-error-banner');
+        if (errBanner) {
+          if (ov.api_error) {
+            errBanner.textContent = `GoDaddy API Error: ${ov.api_error}`;
+            errBanner.style.display = '';
+          } else {
+            errBanner.style.display = 'none';
+          }
+        }
+        const wipeBtn = document.getElementById('btn-gd-wipe-token');
+        if (wipeBtn) wipeBtn.disabled = !ov.token_configured;
+        ['btn-gd-nginx-install', 'btn-gd-nginx-reload', 'btn-gd-nginx-renew'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (id === 'btn-gd-nginx-install') el.style.display = (!ov.nginx_installed || !ov.certbot_installed) ? '' : 'none';
+          if (id === 'btn-gd-nginx-reload') el.style.display = ov.nginx_installed ? '' : 'none';
+          if (id === 'btn-gd-nginx-renew') el.style.display = ov.certbot_installed ? '' : 'none';
+        });
+        const tokInput = document.getElementById('gd-token-input');
+        if (tokInput) {
+          tokInput.placeholder = ov.token_configured
+            ? `Saved (${ov.token_masked || 'godaddy.ini'}) — paste new token to replace`
+            : 'gd_pat_... or API_KEY:API_SECRET (stored 0600 at /etc/letsencrypt/secrets/godaddy.ini)';
+        }
+        const ipEl = document.getElementById('gd-setup-ip');
+        if (ipEl && ov.public_ipv4 && !ipEl.value.trim()) ipEl.value = ov.public_ipv4;
+
+        const domains = ov.domains || [];
+        const cntEl = document.getElementById('gd-domains-count-badge');
+        if (cntEl) cntEl.textContent = `${domains.length} domain(s)`;
+
+        const tbody = document.getElementById('gd-domains-tbody');
+        if (tbody) {
+          tbody.innerHTML = domains.length
+            ? domains.map((d) => `
+              <tr>
+                <td class="mono"><strong>${esc(d.domain)}</strong></td>
+                <td><span class="badge ${d.status === 'ACTIVE' ? 'badge-pass' : 'badge-warn'}">${esc(d.status)}</span></td>
+                <td class="mono" style="font-size:0.78rem;">${(d.nameservers || []).length ? d.nameservers.map((ns) => esc(ns)).join('<br>') : '<span style="color:var(--muted);">—</span>'}</td>
+                <td class="mono">${esc(d.expires || '—')}</td>
+                <td style="font-size:0.78rem;">
+                  <span class="badge ${d.renew_auto ? 'badge-pass' : 'badge-muted'}">AutoRenew: ${d.renew_auto ? 'On' : 'Off'}</span>
+                  <span class="badge ${d.privacy ? 'badge-info' : 'badge-muted'}">Privacy: ${d.privacy ? 'On' : 'Off'}</span>
+                  <span class="badge ${d.locked ? 'badge-muted' : 'badge-warn'}">${d.locked ? 'Locked' : 'Unlocked'}</span>
+                </td>
+                <td class="btn-row">
+                  <button type="button" class="btn btn-primary btn-sm" onclick="deployGoDaddyDomain('${esc(d.domain)}')">🚀 Deploy / dist</button>
+                  <button type="button" class="btn btn-sm" onclick="selectGoDaddyDomain('${esc(d.domain)}')">⚡ Wildcard SSL</button>
+                  <button type="button" class="btn btn-sm" onclick="viewGoDaddyRecords('${esc(d.domain)}')">🔍 DNS Records</button>
+                </td>
+              </tr>
+            `).join('')
+            : `<tr><td colspan="6" style="color:var(--muted);">${ov.token_configured ? 'No active domains returned by GoDaddy API.' : 'Paste your GoDaddy token above and click Save &amp; Verify Token to load domains.'}</td></tr>`;
+        }
+
+        if (domains.length) {
+          const domEl = document.getElementById('gd-setup-domain');
+          const recEl = document.getElementById('gd-rec-domain');
+          if (domEl && !domEl.value.trim()) {
+            domEl.value = domains[0].domain;
+            const rEl = document.getElementById('gd-root-dir');
+            if (rEl && !rEl.value.trim()) rEl.value = `/var/www/${domains[0].domain}/dist`;
+          }
+          if (recEl && !recEl.value.trim()) recEl.value = domains[0].domain;
+        }
+        updateGoDaddyFormVisibility();
+      } catch (err) {
+        toast('Failed to load GoDaddy overview: ' + err.message, true);
+      }
+    }
+
+    function selectGoDaddyDomain(domain) {
+      document.getElementById('gd-setup-domain').value = domain;
+      document.getElementById('gd-zt-domain').value = domain;
+      gdRootDirDirty = false;
+      document.getElementById('gd-root-dir').value = `/var/www/${domain}/dist`;
+      document.getElementById('gd-rec-domain').value = domain;
+      switchGdSubtab('wildcard');
+      document.getElementById('gd-complete-setup-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast(`Selected ${domain} for GoDaddy Wildcard & SSL Setup`);
+    }
+
+    async function viewGoDaddyRecords(domain) {
+      document.getElementById('gd-rec-domain').value = domain;
+      const filter_sub = document.getElementById('gd-rec-filter').checked;
+      try {
+        const list = await api(`/api/ops/godaddy/records?domain=${encodeURIComponent(domain)}&filter_sub=${filter_sub ? 'true' : 'false'}`);
+        renderGoDaddyRecordsBox(list);
+        switchGdSubtab('dns');
+        document.getElementById('gd-dns-manager-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast(`Loaded ${(list.records || []).length} GoDaddy record(s) for ${list.zone}`);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function deleteGoDaddyRecord(zone, record_type, name, data) {
+      if (!confirm(`Delete GoDaddy ${record_type} record '${name}' (${data}) from '${zone}'?`)) return;
+      try {
+        const res = await api('/api/ops/godaddy/records/delete', {
+          method: 'POST',
+          body: JSON.stringify({ zone, record_type, name, data })
+        });
+        toast(res.message);
+        const dom = document.getElementById('gd-rec-domain').value.trim() || zone;
+        await viewGoDaddyRecords(dom);
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    document.getElementById('btn-gd-refresh')?.addEventListener('click', loadGoDaddy);
+
+    document.getElementById('btn-gd-save-token')?.addEventListener('click', async (e) => {
+      const tok = document.getElementById('gd-token-input').value.trim();
+      if (!tok) return toast('Paste your GoDaddy API token first.', true);
+      const btn = e.currentTarget;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Verifying...';
+      try {
+        const res = await api('/api/ops/godaddy/token', {
+          method: 'POST',
+          body: JSON.stringify({ token: tok })
+        });
+        document.getElementById('gd-token-input').value = '';
+        toast(res.message);
+        await Promise.all([loadGoDaddy(), loadInfraAndAlerts(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
+    document.getElementById('btn-gd-refresh-domains')?.addEventListener('click', loadGoDaddy);
+    document.getElementById('gd-deploy-mode')?.addEventListener('change', (e) => {
+      const isStatic = e.target.value === 'static';
+      document.getElementById('gd-deploy-static-fields').style.display = isStatic ? '' : 'none';
+      document.getElementById('gd-deploy-proxy-fields').style.display = isStatic ? 'none' : '';
+    });
+
+    let gdDeployRootDirty = false;
+    document.getElementById('gd-deploy-root-dir')?.addEventListener('input', () => {
+      gdDeployRootDirty = document.getElementById('gd-deploy-root-dir').value.trim().length > 0;
+    });
+    document.getElementById('gd-deploy-domain')?.addEventListener('input', () => {
+      if (gdDeployRootDirty) return;
+      const raw = document.getElementById('gd-deploy-domain').value.trim();
+      const first = raw.split(/[\s,]+/)[0] || '';
+      const clean = first.replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase().replace(/^\*\./, 'wildcard.');
+      const rEl = document.getElementById('gd-deploy-root-dir');
+      if (rEl) rEl.value = clean ? `/var/www/${clean}/dist` : '';
+    });
+
+    function deployGoDaddyDomain(domain) {
+      document.getElementById('gd-deploy-domain').value = domain;
+      gdDeployRootDirty = false;
+      document.getElementById('gd-deploy-root-dir').value = `/var/www/${domain}/dist`;
+      switchGdSubtab('deploy');
+      toast(`Pre-filled GoDaddy Deploy Site / dist for ${domain}`);
+    }
+
+    document.getElementById('btn-gd-deploy-site')?.addEventListener('click', async (e) => {
+      const domain = document.getElementById('gd-deploy-domain').value.trim();
+      const mode = document.getElementById('gd-deploy-mode').value;
+      const root_dir = document.getElementById('gd-deploy-root-dir').value.trim();
+      const spa_fallback = document.getElementById('gd-deploy-spa').checked;
+      const proxy_url = mode === 'static'
+        ? document.getElementById('gd-deploy-api-proxy').value.trim()
+        : document.getElementById('gd-deploy-proxy-url').value.trim();
+      const sync_dns = document.getElementById('gd-deploy-sync-dns').checked;
+      const include_www = document.getElementById('gd-deploy-include-www').checked;
+      const enable_ssl = document.getElementById('gd-deploy-enable-ssl').checked;
+      const ssl_email = document.getElementById('gd-deploy-email').value.trim();
+      const overwrite_existing = document.getElementById('gd-deploy-overwrite').checked;
+
+      if (!domain) return toast('Enter a domain name first.', true);
+      if (mode === 'proxy' && !proxy_url) return toast('Enter an upstream proxy target URL.', true);
+
+      const btn = e.currentTarget;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = enable_ssl ? 'Deploying & issuing SSL...' : 'Deploying site...';
+
+      try {
+        if (sync_dns) {
+          const targetIp = document.getElementById('gd-setup-ip')?.value.trim()
+            || (cachedNginxOverview && cachedNginxOverview.public_ipv4)
+            || '';
+          if (!targetIp) throw new Error('Server Public IPv4 not available; uncheck Auto-point DNS or set IPv4 in Wildcard DNS & SSL.');
+          const baseDom = domain.split(/[\s,]+/)[0].replace(/^\*\./, '');
+          const include_wildcard = domain.includes('*.');
+          toast(`Syncing GoDaddy DNS for ${baseDom} -> ${targetIp}...`);
+          await api('/api/ops/godaddy/sync-dns', {
+            method: 'POST',
+            body: JSON.stringify({ domain: baseDom, target_ip: targetIp, include_wildcard, include_www, token: '' })
+          });
+        }
+        toast('Configuring Nginx site (and installing/issuing SSL if needed)...');
+        const res = await api('/api/ops/nginx/sites', {
+          method: 'POST',
+          body: JSON.stringify({ domain, mode, root_dir, spa_fallback, proxy_url, enable_ssl, ssl_email, overwrite_existing })
+        });
+        toast(res.message, enable_ssl && !res.ssl_issued);
+        gdDeployRootDirty = false;
+        await Promise.all([loadInfraAndAlerts(), loadGoDaddy(), loadPorts(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
+    function renderGdZtVerifyBox(report, extra) {
+      const box = document.getElementById('gd-zt-verify-box');
+      if (!box || !report) return;
+      box.style.display = '';
+      const rows = (report.checks || []).map((c) => `
+        <tr>
+          <td><span class="badge ${c.passed ? 'badge-pass' : 'badge-fail'}">${c.passed ? 'PASS' : 'FAIL'}</span></td>
+          <td><strong>${esc(c.check)}</strong></td>
+          <td class="mono" style="font-size:0.8rem;word-break:break-word;">${esc(c.detail)}</td>
+        </tr>
+      `).join('');
+      const summaryHtml = extra
+        ? `<div style="margin-bottom:8px;font-size:0.84rem;color:var(--ok);"><strong>${esc(extra.cert_summary || '')}</strong><br/>${esc(extra.nginx_summary || '')}</div>`
+        : '';
+      box.innerHTML = `${summaryHtml}<div class="table-wrap"><table><thead><tr><th>Status</th><th>Check</th><th>Details</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+
+    document.getElementById('btn-gd-zt-prepare')?.addEventListener('click', async (e) => {
+      const base_domain = document.getElementById('gd-zt-domain').value.trim();
+      const public_ipv4 = document.getElementById('gd-zt-ip').value.trim();
+      if (!base_domain || !public_ipv4) return toast('Enter Base Domain and Server Public IPv4 first.', true);
+      const btn = e.currentTarget;
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Starting Port-53 Responder...';
+      try {
+        const res = await api('/api/ops/nginx/zero-token/prepare', {
+          method: 'POST',
+          body: JSON.stringify({ base_domain, public_ipv4 })
+        });
+        const box = document.getElementById('gd-zt-records-box');
+        if (box) {
+          box.style.display = '';
+          const rows = (res.records || []).map((r) => `
+            <tr>
+              <td><span class="badge badge-info">${esc(r.record_type)}</span></td>
+              <td class="mono"><strong>${esc(r.host)}</strong></td>
+              <td class="mono">${esc(r.fqdn)}</td>
+              <td class="mono"><strong>${esc(r.value)}</strong></td>
+              <td style="font-size:0.82rem;">${esc(r.purpose)}</td>
+            </tr>
+          `).join('');
+          box.innerHTML = `
+            <div style="margin-bottom:8px;font-size:0.84rem;">
+              <strong>Responder Listening:</strong> <code class="mono">${esc(res.responder_listen)}</code> · ${esc(res.firewall_note)}
+              <div style="color:var(--muted);margin-top:4px;">Add these <strong>two</strong> one-time DNS records in GoDaddy under zone <code class="mono">${esc(res.zone)}</code> (do not change your domain nameservers):</div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Type</th><th>GoDaddy Host</th><th>Full FQDN</th><th>Value / Points To</th><th>Purpose</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
+          `;
+        }
+        toast(`GoDaddy Zero-Token Port-53 responder ready on ${res.responder_listen}.`);
+        await Promise.all([loadInfraAndAlerts(), loadGoDaddy(), loadBackupsAndActivity(), loadPorts()]);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    });
+
+    document.getElementById('btn-gd-zt-verify')?.addEventListener('click', async (e) => {
+      const base_domain = document.getElementById('gd-zt-domain').value.trim();
+      if (!base_domain) return toast('Enter a Base Domain first.', true);
+      const btn = e.currentTarget;
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Checking NS Delegation...';
+      try {
+        const report = await api('/api/ops/nginx/zero-token/verify-delegation', {
+          method: 'POST',
+          body: JSON.stringify({ base_domain })
+        });
+        renderGdZtVerifyBox(report);
+        toast(report.all_passed
+          ? 'GoDaddy Zero-Token NS delegation verified live!'
+          : 'Delegation check incomplete — review details below.', !report.all_passed);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    });
+
+    document.getElementById('btn-gd-zt-issue')?.addEventListener('click', async (e) => {
+      const base_domain = document.getElementById('gd-zt-domain').value.trim();
+      const email = document.getElementById('gd-zt-email').value.trim();
+      const force_renewal = document.getElementById('gd-zt-force').checked;
+      if (!base_domain) return toast('Enter a Base Domain first.', true);
+      const btn = e.currentTarget;
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Issuing Zero-Token Wildcard SSL...';
+      toast(`Issuing dual-SAN wildcard cert for ${base_domain} & *.${base_domain} via local port 53 (no API tokens)...`);
+      try {
+        const res = await api('/api/ops/nginx/zero-token/issue', {
+          method: 'POST',
+          body: JSON.stringify({ base_domain, email, force_renewal })
+        });
+        renderGdZtVerifyBox(res.verification, res);
+        toast(res.verification && res.verification.all_passed
+          ? `Zero-Token Wildcard SSL verified for *.${res.verification.base_domain}!`
+          : 'Zero-Token certificate issued — review verification checks below.', !(res.verification && res.verification.all_passed));
+        await Promise.all([loadInfraAndAlerts(), loadGoDaddy(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    });
+
+    document.getElementById('btn-gd-zt-auto')?.addEventListener('click', async (e) => {
+      const domain = document.getElementById('gd-zt-domain').value.trim();
+      const target_ip = document.getElementById('gd-zt-ip').value.trim();
+      const email = document.getElementById('gd-zt-email').value.trim();
+      const force_renewal = document.getElementById('gd-zt-force').checked;
+      if (!domain || !target_ip) return toast('Enter Base Domain and Server Public IPv4 first.', true);
+      const btn = e.currentTarget;
+      const prev = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Auto-Delegating & Issuing...';
+      toast(`Creating GoDaddy NS delegation records & issuing Zero-Token Wildcard SSL for ${domain}...`);
+      try {
+        const res = await api('/api/ops/godaddy/complete-setup', {
+          method: 'POST',
+          body: JSON.stringify({
+            domain, target_ip, token: '', ssl_strategy: 'wildcard_zero_token',
+            site_mode: 'auto', email, force_renewal, auto_wipe_token: false
+          })
+        });
+        renderGdZtVerifyBox(res.verification, res);
+        toast(res.verification && res.verification.all_passed
+          ? `GoDaddy Zero-Token Wildcard SSL verified for *.${res.verification.base_domain}!`
+          : 'Auto-delegation finished — review checks below.', !(res.verification && res.verification.all_passed));
+        await Promise.all([loadInfraAndAlerts(), loadGoDaddy(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prev;
+      }
+    });
+
+    async function wipeGoDaddyToken() {
+      if (!confirm('Wipe saved GoDaddy token (/etc/letsencrypt/secrets/godaddy.ini) from this server? Zero-Token NS-delegated SSL renewals continue working, while GoDaddy API-based auto-renewals pause until re-saved.')) return;
+      try {
+        const res = await api('/api/ops/godaddy/token', { method: 'DELETE' });
+        toast(res.message);
+        await Promise.all([loadGoDaddy(), loadInfraAndAlerts(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    document.getElementById('btn-gd-wipe-token')?.addEventListener('click', wipeGoDaddyToken);
+    document.getElementById('btn-gd-inspect-top')?.addEventListener('click', async () => {
+      const dom = document.getElementById('gd-setup-domain').value.trim() || document.getElementById('gd-rec-domain').value.trim();
+      if (!dom) return toast('Enter a Base Domain first.', true);
+      await viewGoDaddyRecords(dom);
+    });
+
+    document.getElementById('btn-gd-sync-dns')?.addEventListener('click', async (e) => {
+      const domain = document.getElementById('gd-setup-domain').value.trim();
+      const target_ip = document.getElementById('gd-setup-ip').value.trim();
+      const strat = document.getElementById('gd-ssl-strategy').value;
+      const include_wildcard = strat !== 'standard_http';
+      const include_www = !include_wildcard && document.getElementById('gd-include-www').checked;
+      const tok = document.getElementById('gd-token-input').value.trim();
+      if (!domain || !target_ip) return toast('Enter Domain and Server Public IPv4.', true);
+      const btn = e.currentTarget;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Syncing DNS...';
+      try {
+        const res = await api('/api/ops/godaddy/sync-dns', {
+          method: 'POST',
+          body: JSON.stringify({ domain, target_ip, include_wildcard, include_www, token: tok })
+        });
+        if (tok) document.getElementById('gd-token-input').value = '';
+        toast(res.message);
+        await Promise.all([viewGoDaddyRecords(domain), loadGoDaddy(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
+    document.getElementById('btn-gd-complete-setup')?.addEventListener('click', async (e) => {
+      const domain = document.getElementById('gd-setup-domain').value.trim();
+      const target_ip = document.getElementById('gd-setup-ip').value.trim();
+      const tokenVal = document.getElementById('gd-token-input').value.trim();
+      const ssl_strategy = document.getElementById('gd-ssl-strategy').value;
+      const site_mode = document.getElementById('gd-site-mode').value;
+      const root_dir = document.getElementById('gd-root-dir').value.trim();
+      const api_proxy = document.getElementById('gd-api-proxy').value.trim();
+      const proxy_url = site_mode === 'proxy' ? document.getElementById('gd-proxy-url').value.trim() : api_proxy;
+      const spa_fallback = document.getElementById('gd-spa-fallback').checked;
+      const email = document.getElementById('gd-setup-email').value.trim();
+      const propagation_secs = parseInt(document.getElementById('gd-prop-secs').value.trim() || '60', 10) || 60;
+      const include_www = document.getElementById('gd-include-www').checked;
+      const force_renewal = document.getElementById('gd-force-renew').checked;
+      const auto_wipe_token = document.getElementById('gd-auto-wipe').checked;
+      const overwrite_existing = document.getElementById('gd-overwrite').checked;
+
+      if (!domain || !target_ip) return toast('Enter Domain and Server Public IPv4.', true);
+      if (site_mode === 'proxy' && !proxy_url) return toast('Enter Upstream Proxy Target URL.', true);
+
+      const btn = e.currentTarget;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Running DNS + Nginx + SSL...';
+      toast(`Running complete GoDaddy setup for ${domain} (this may take 30–90s for DNS propagation & Certbot)...`);
+
+      try {
+        const res = await api('/api/ops/godaddy/complete-setup', {
+          method: 'POST',
+          body: JSON.stringify({
+            domain, target_ip, token: tokenVal, ssl_strategy, site_mode,
+            root_dir, spa_fallback, proxy_url, email, propagation_secs,
+            include_www, force_renewal, auto_wipe_token, overwrite_existing
+          })
+        });
+        if (tokenVal) document.getElementById('gd-token-input').value = '';
+        renderGoDaddyVerifyReport(res.verification, res);
+        toast(res.verification && res.verification.all_passed
+          ? `Complete GoDaddy DNS, Nginx & SSL verified for ${res.verification.base_domain}!`
+          : 'GoDaddy setup finished — review verification details below.', !(res.verification && res.verification.all_passed));
+        await Promise.all([loadGoDaddy(), loadInfraAndAlerts(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
+    document.getElementById('btn-gd-verify')?.addEventListener('click', async () => {
+      const domain = document.getElementById('gd-setup-domain').value.trim();
+      if (!domain) return toast('Enter a Domain first.', true);
+      try {
+        const report = await api('/api/ops/nginx/verify-wildcard', {
+          method: 'POST',
+          body: JSON.stringify({ base_domain: domain })
+        });
+        renderGoDaddyVerifyReport(report);
+        toast(report.all_passed ? 'All DNS/SSL/HTTPS verification checks passed!' : 'Some checks need attention.', !report.all_passed);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-gd-dry-run')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Testing renewal...';
+      toast('Running certbot renew --dry-run (30–60s)...');
+      try {
+        const res = await api('/api/ops/nginx/renew-dry-run', { method: 'POST' });
+        toast(res.message);
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
+    document.getElementById('btn-gd-inspect-records')?.addEventListener('click', async () => {
+      const domain = document.getElementById('gd-rec-domain').value.trim() || document.getElementById('gd-setup-domain').value.trim();
+      if (!domain) return toast('Enter a Domain / Zone first.', true);
+      await viewGoDaddyRecords(domain);
+    });
+
+    document.getElementById('btn-gd-save-record')?.addEventListener('click', async () => {
+      const zone = document.getElementById('gd-rec-domain').value.trim() || document.getElementById('gd-setup-domain').value.trim();
+      const record_type = document.getElementById('gd-add-type').value;
+      const name = document.getElementById('gd-add-name').value.trim();
+      const data = document.getElementById('gd-add-data').value.trim();
+      const ttl = parseInt(document.getElementById('gd-add-ttl').value.trim() || '600', 10) || 600;
+      const append = document.getElementById('gd-add-append').checked;
+      if (!zone || !name || !data) return toast('Enter Domain/Zone, Host Name, and Value.', true);
+      try {
+        const res = await api('/api/ops/godaddy/records', {
+          method: 'POST',
+          body: JSON.stringify({ zone, record_type, name, data, ttl, append })
+        });
+        toast(res.message);
+        await Promise.all([viewGoDaddyRecords(zone), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    // --- Cloud vs. Local/Offline Mode, Environment Analyzer & Local LAN SSL ---
+    let cachedEnvOverview = null;
+
+    function applyServerModeUi(env) {
+      if (!env) return;
+      cachedEnvOverview = env;
+      const isLocal = env.effective_mode === 'local';
+
+      const sel = document.getElementById('server-mode-select');
+      if (sel) {
+        sel.value = env.configured_mode || 'auto';
+        const autoOpt = sel.querySelector('option[value="auto"]');
+        if (autoOpt) {
+          autoOpt.textContent = `🔄 Auto (${env.detected_mode === 'cloud' ? 'Cloud' : 'Local'})`;
+        }
+      }
+
+      const connEl = document.getElementById('env-conn-badge');
+      if (connEl) {
+        connEl.innerHTML = env.is_offline
+          ? '<span class="badge badge-warn">📴 OFFLINE</span>'
+          : `<span class="badge ${isLocal ? 'badge-info' : 'badge-pass'}">${isLocal ? '🏢 LOCAL LAN' : '☁️ CLOUD VPS'}</span>`;
+      }
+
+      const offBanner = document.getElementById('offline-guard-banner');
+      if (offBanner) offBanner.style.display = env.is_offline ? '' : 'none';
+
+      // Adapt sidebar tabs cleanly to Cloud vs Local/Offline mode
+      const doBtn = document.getElementById('tab-btn-infra');
+      const gdBtn = document.getElementById('tab-btn-godaddy');
+      const locBtn = document.getElementById('tab-btn-local');
+      if (doBtn) doBtn.style.display = isLocal ? 'none' : '';
+      if (gdBtn) gdBtn.style.display = isLocal ? 'none' : '';
+      if (locBtn) locBtn.style.display = isLocal ? '' : 'none';
+
+      // If currently viewing a hidden mode-specific panel, switch cleanly to the active mode's panel
+      const activePanel = document.querySelector('.panel.active')?.id || '';
+      if (isLocal && (activePanel === 'panel-infra' || activePanel === 'panel-godaddy')) {
+        switchTab('local');
+      } else if (!isLocal && activePanel === 'panel-local') {
+        switchTab('infra');
+      }
+
+      const envBadges = document.getElementById('env-analyzer-badges');
+      if (envBadges) {
+        envBadges.innerHTML = `
+          <span class="badge ${isLocal ? 'badge-info' : 'badge-pass'}">${isLocal ? '🏢 LOCAL / OFFLINE MODE' : '☁️ CLOUD SERVER MODE'}</span>
+          <span class="badge ${env.is_offline ? 'badge-warn' : 'badge-pass'}">${env.is_offline ? 'AIR-GAPPED / OFFLINE' : 'INTERNET ONLINE'}</span>
+          <span class="badge badge-muted">${esc(env.vendor)}</span>
+        `;
+      }
+
+      const fTbody = document.getElementById('env-findings-tbody');
+      if (fTbody) {
+        fTbody.innerHTML = (env.findings || []).map((f) => {
+          const b = f.severity === 'CRITICAL' ? 'badge-fail'
+            : f.severity === 'WARN' ? 'badge-warn'
+            : f.severity === 'PASS' ? 'badge-pass'
+            : 'badge-info';
+          return `
+            <tr>
+              <td><span class="badge ${b}">${esc(f.severity)}</span></td>
+              <td><strong>${esc(f.title)}</strong></td>
+              <td class="mono" style="font-size:0.8rem;">${esc(f.detail)}</td>
+              <td style="font-size:0.82rem;color:var(--muted);">${esc(f.recommendation)}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const mTbody = document.getElementById('env-matrix-tbody');
+      if (mTbody) {
+        mTbody.innerHTML = (env.feature_matrix || []).map((row) => `
+          <tr>
+            <td><strong>${esc(row.category)}</strong>${row.shared ? ' <span class="badge badge-pass">BOTH</span>' : ''}</td>
+            <td style="font-size:0.82rem;${!isLocal ? 'color:var(--text);' : 'color:var(--muted);'}">${esc(row.cloud)}</td>
+            <td style="font-size:0.82rem;${isLocal ? 'color:var(--text);' : 'color:var(--muted);'}">${esc(row.local)}</td>
+          </tr>
+        `).join('');
+      }
+
+      const locBadges = document.getElementById('local-env-badges');
+      if (locBadges) {
+        locBadges.innerHTML = `
+          <span class="badge ${env.is_offline ? 'badge-warn' : 'badge-pass'}">${env.is_offline ? 'OFFLINE GUARD ON' : 'ONLINE'}</span>
+          <span class="badge ${env.nginx_installed ? 'badge-pass' : 'badge-warn'}">${env.nginx_installed ? 'NGINX READY' : 'NGINX MISSING'}</span>
+          ${(env.private_ipv4s || []).map((ip) => `<span class="badge badge-info mono">LAN ${esc(ip)}</span>`).join('')}
+        `;
+      }
+      const offChk = document.getElementById('local-offline-override');
+      if (offChk) offChk.checked = !!env.offline_override;
+
+      const subEl = document.getElementById('local-ufw-subnet');
+      if (subEl && !subEl.value.trim() && env.lan_subnets && env.lan_subnets.length) {
+        subEl.value = env.lan_subnets[0];
+      }
+      const hostEl = document.getElementById('local-site-hosts');
+      if (hostEl && !hostEl.value.trim() && env.private_ipv4s && env.private_ipv4s.length) {
+        hostEl.placeholder = `app.lan, ${env.private_ipv4s[0]}`;
+      }
+    }
+
+    async function loadEnvironmentAndLocal() {
+      try {
+        const [env, ca] = await Promise.all([
+          api('/api/env'),
+          api('/api/ops/local/ca')
+        ]);
+        applyServerModeUi(env);
+
+        const caBadge = document.getElementById('local-ca-badge');
+        const caInfo = document.getElementById('local-ca-info');
+        const caDl = document.getElementById('btn-local-ca-download');
+        if (caBadge) {
+          caBadge.innerHTML = ca.initialized
+            ? '<span class="badge badge-pass">LOCAL ROOT CA READY</span>'
+            : '<span class="badge badge-warn">NOT INITIALIZED</span>';
+        }
+        if (caDl) caDl.style.display = ca.initialized ? '' : 'none';
+        if (caInfo) {
+          caInfo.innerHTML = ca.initialized
+            ? `<strong>Root CA:</strong> <span class="mono">${esc(ca.ca_subject || 'Bastion Local CA')}</span> · Expires: <span class="mono">${esc(ca.ca_not_after || '—')}</span> · Path: <code class="mono">${esc(ca.ca_cert_path)}</code>. Download <code class="mono">bastion-local-root-ca.crt</code> and trust it on office devices for green-lock offline HTTPS.`
+            : 'Click <strong>Initialize / Regenerate Root CA</strong> (or deploy a Local LAN site below) to create your private 10-year offline Root CA.';
+        }
+
+        const cTbody = document.getElementById('local-certs-tbody');
+        if (cTbody) {
+          const rows = ca.issued_certs || [];
+          cTbody.innerHTML = rows.length
+            ? rows.map((c) => `
+              <tr>
+                <td class="mono"><strong>${esc(c.name)}</strong></td>
+                <td class="mono" style="font-size:0.8rem;">${(c.hosts || []).join(', ') || '—'}</td>
+                <td class="mono" style="font-size:0.8rem;">${(c.ips || []).join(', ') || '—'}</td>
+                <td class="mono" style="font-size:0.78rem;color:var(--accent);">${esc(c.cert_path)}</td>
+                <td class="mono" style="font-size:0.8rem;">${esc(c.not_after)}</td>
+              </tr>
+            `).join('')
+            : '<tr><td colspan="5" style="color:var(--muted);">No offline SAN certificates issued yet.</td></tr>';
+        }
+      } catch (err) {
+        toast('Failed to load environment overview: ' + err.message, true);
+      }
+    }
+
+    async function saveServerMode(mode, offlineOverride) {
+      try {
+        await api('/api/env/mode', {
+          method: 'POST',
+          body: JSON.stringify({ mode, offline_override: !!offlineOverride })
+        });
+        toast(`Server environment mode set to ${mode.toUpperCase()}${offlineOverride ? ' (Air-Gapped Offline Guard ON)' : ''}.`);
+        await Promise.all([loadEnvironmentAndLocal(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    document.getElementById('server-mode-select')?.addEventListener('change', (e) => {
+      const off = cachedEnvOverview ? !!cachedEnvOverview.offline_override : false;
+      saveServerMode(e.target.value, off);
+    });
+    document.getElementById('btn-env-switch-cloud')?.addEventListener('click', () => saveServerMode('cloud', false));
+    document.getElementById('btn-env-switch-local')?.addEventListener('click', () => saveServerMode('local', cachedEnvOverview ? !!cachedEnvOverview.offline_override : false));
+    document.getElementById('btn-env-refresh')?.addEventListener('click', loadEnvironmentAndLocal);
+    document.getElementById('btn-local-refresh')?.addEventListener('click', loadEnvironmentAndLocal);
+
+    document.getElementById('btn-local-save-offline')?.addEventListener('click', () => {
+      const curMode = cachedEnvOverview ? cachedEnvOverview.configured_mode : 'local';
+      const off = document.getElementById('local-offline-override').checked;
+      saveServerMode(curMode, off);
+    });
+
+    document.getElementById('btn-local-allow-lan')?.addEventListener('click', async () => {
+      const subnet = document.getElementById('local-ufw-subnet').value.trim();
+      const portRaw = document.getElementById('local-ufw-port').value.trim();
+      const port = portRaw ? parseInt(portRaw, 10) : null;
+      if (!subnet) return toast('Enter a private LAN CIDR (e.g. 192.168.1.0/24).', true);
+      try {
+        const res = await api('/api/ops/local/lan-ufw', {
+          method: 'POST',
+          body: JSON.stringify({ subnet, port })
+        });
+        toast(res.message);
+        await Promise.all([loadPorts(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-local-ca-init')?.addEventListener('click', async () => {
+      const common_name = document.getElementById('local-ca-cn').value.trim();
+      const organization = document.getElementById('local-ca-org').value.trim();
+      const valid_days = parseInt(document.getElementById('local-ca-days').value.trim() || '3650', 10) || 3650;
+      if (!confirm('Initialize (or regenerate) Bastion Local Internal Root CA?')) return;
+      try {
+        const res = await api('/api/ops/local/ca/init', {
+          method: 'POST',
+          body: JSON.stringify({ common_name, organization, valid_days })
+        });
+        toast(res.message);
+        await Promise.all([loadEnvironmentAndLocal(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-local-ca-download')?.addEventListener('click', async () => {
+      try {
+        const resp = await fetch('/api/ops/local/ca/download', {
+          headers: { 'X-Bastion-Token': token }
+        });
+        if (!resp.ok) throw new Error(await resp.text() || 'Failed to download Root CA');
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'bastion-local-root-ca.crt';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        toast('Downloaded bastion-local-root-ca.crt');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-local-issue-cert')?.addEventListener('click', async () => {
+      const name = document.getElementById('local-cert-name').value.trim();
+      const targets = document.getElementById('local-cert-targets').value.trim();
+      const valid_days = parseInt(document.getElementById('local-cert-days').value.trim() || '825', 10) || 825;
+      if (!name || !targets) return toast('Enter Certificate Name and LAN Hostnames/IPv4s.', true);
+      try {
+        const res = await api('/api/ops/local/certs', {
+          method: 'POST',
+          body: JSON.stringify({ name, targets, valid_days })
+        });
+        toast(`Issued offline SAN certificate '${res.cert.name}' (${res.cert.cert_path}).`);
+        await Promise.all([loadEnvironmentAndLocal(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('local-site-mode')?.addEventListener('change', (e) => {
+      const isStatic = e.target.value === 'static';
+      document.getElementById('local-site-static-fields').style.display = isStatic ? '' : 'none';
+      document.getElementById('local-site-proxy-fields').style.display = isStatic ? 'none' : '';
+    });
+
+    let localRootDirty = false;
+    document.getElementById('local-site-root')?.addEventListener('input', () => {
+      localRootDirty = document.getElementById('local-site-root').value.trim().length > 0;
+    });
+    document.getElementById('local-site-hosts')?.addEventListener('input', () => {
+      if (localRootDirty) return;
+      const first = (document.getElementById('local-site-hosts').value.trim().split(/[\s,]+/)[0] || '')
+        .replace(/^https?:\/\//i, '').replace(/\/.*$/, '').toLowerCase().replace(/^\*\./, 'wildcard-');
+      const rEl = document.getElementById('local-site-root');
+      if (rEl) rEl.value = first ? `/var/www/${first}/dist` : '';
+    });
+
+    document.getElementById('btn-local-deploy-site')?.addEventListener('click', async (e) => {
+      const hosts = document.getElementById('local-site-hosts').value.trim();
+      const mode = document.getElementById('local-site-mode').value;
+      const root_dir = document.getElementById('local-site-root').value.trim();
+      const spa_fallback = document.getElementById('local-site-spa').checked;
+      const proxy_url = mode === 'static'
+        ? document.getElementById('local-site-api-proxy').value.trim()
+        : document.getElementById('local-site-proxy-url').value.trim();
+      const enable_local_ssl = document.getElementById('local-site-ssl').checked;
+      const add_etc_hosts = document.getElementById('local-site-hosts-entry').checked;
+      const overwrite_existing = document.getElementById('local-site-overwrite').checked;
+      if (!hosts) return toast('Enter at least one LAN hostname or IPv4.', true);
+      if (mode === 'proxy' && !proxy_url) return toast('Enter an upstream proxy target URL.', true);
+
+      const btn = e.currentTarget;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Deploying Local Site...';
+      try {
+        const res = await api('/api/ops/local/sites', {
+          method: 'POST',
+          body: JSON.stringify({ hosts, mode, root_dir, spa_fallback, proxy_url, enable_local_ssl, add_etc_hosts, overwrite_existing })
+        });
+        toast(res.message);
+        localRootDirty = false;
+        await Promise.all([loadEnvironmentAndLocal(), loadInfraAndAlerts(), loadPorts(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    });
+
+    document.getElementById('btn-local-install-deb')?.addEventListener('click', async (e) => {
+      const path = document.getElementById('local-deb-path').value.trim();
+      if (!path) return toast('Enter the server path to a .deb package.', true);
+      if (!confirm(`Install offline package '${path}' via dpkg -i?`)) return;
+      const btn = e.currentTarget;
+      const orig = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = 'Installing...';
+      try {
+        const res = await api('/api/ops/local/install-deb', {
+          method: 'POST',
+          body: JSON.stringify({ path })
+        });
+        toast(res.message);
+        await Promise.all([loadEnvironmentAndLocal(), loadInfraAndAlerts(), loadBackupsAndActivity()]);
+      } catch (err) {
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
       }
     });
 
