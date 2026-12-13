@@ -3,7 +3,9 @@ mod apps;
 mod backup;
 mod cli;
 mod engine;
+mod env_mode;
 mod fim;
+mod godaddy;
 mod ops;
 mod output;
 mod pm2;
@@ -123,8 +125,19 @@ fn main() -> Result<()> {
             port,
             token,
             allowlist_file,
+            mode,
             skip_root_check,
         } => {
+            if let Some(m) = mode {
+                let cur = env_mode::load_mode_config(&cli.backup_dir);
+                let _ = env_mode::save_mode_config(
+                    &cli.backup_dir,
+                    &env_mode::SaveServerModeRequest {
+                        mode: m,
+                        offline_override: cur.offline_override,
+                    },
+                )?;
+            }
             let rt = tokio::runtime::Runtime::new()?;
             rt.block_on(server::start_ui_server(
                 bind,
@@ -137,8 +150,23 @@ fn main() -> Result<()> {
             ))?;
         }
 
-        Commands::InstallService { bind, port, token } => {
+        Commands::InstallService {
+            bind,
+            port,
+            token,
+            mode,
+        } => {
             system::ensure_root(false)?;
+            if let Some(m) = mode {
+                let cur = env_mode::load_mode_config(&cli.backup_dir);
+                let _ = env_mode::save_mode_config(
+                    &cli.backup_dir,
+                    &env_mode::SaveServerModeRequest {
+                        mode: m,
+                        offline_override: cur.offline_override,
+                    },
+                )?;
+            }
             let final_token = token.unwrap_or_else(|| {
                 rand::thread_rng()
                     .sample_iter(&Alphanumeric)

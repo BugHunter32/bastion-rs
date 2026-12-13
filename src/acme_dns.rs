@@ -598,6 +598,8 @@ pub fn run_certbot_hook(backup_dir: &Path, action: &str) -> Result<()> {
             });
             Ok(())
         }
+        "godaddy-auth" => crate::godaddy::certbot_godaddy_auth_hook(),
+        "godaddy-cleanup" => crate::godaddy::certbot_godaddy_cleanup_hook(),
         other => bail!("Unknown acme-hook action '{}'.", other),
     }
 }

@@ -17,7 +17,15 @@ use std::sync::{Arc, Mutex};
 use crate::apps::{self, SaveManagedAppRequest, WireAppNginxRequest};
 use crate::backup;
 use crate::engine::{self, AuditStatus};
+use crate::env_mode::{
+    self, AllowLanUfwRequest, DeployLocalSiteRequest, InitLocalCaRequest, InstallDebRequest,
+    IssueLocalCertRequest, SaveServerModeRequest,
+};
 use crate::fim::{self, FimConfig};
+use crate::godaddy::{
+    self, DeleteGoDaddyRecordRequest, GoDaddyCompleteSetupRequest, SaveGoDaddyTokenRequest,
+    SyncGoDaddyDnsRequest, UpsertGoDaddyRecordRequest,
+};
 use crate::ops::{
     self, AddCronJobRequest, AlertConfig, DbBackupScheduleConfig, DbEngineActionRequest,
     IssueSslRequest, ProvisionDbRequest, RestoreDbBackupRequest, RunDbBackupRequest,
@@ -330,6 +338,33 @@ pub async fn start_ui_server(
             post(api_ops_zero_token_issue),
         )
         .route("/api/ops/nginx/renew-dry-run", post(api_ops_renew_dry_run))
+        .route("/api/ops/godaddy", get(api_ops_godaddy_overview))
+        .route(
+            "/api/ops/godaddy/token",
+            post(api_ops_godaddy_save_token).delete(api_ops_godaddy_delete_token),
+        )
+        .route(
+            "/api/ops/godaddy/records",
+            get(api_ops_godaddy_list_records).post(api_ops_godaddy_upsert_record),
+        )
+        .route(
+            "/api/ops/godaddy/records/delete",
+            post(api_ops_godaddy_delete_record),
+        )
+        .route("/api/ops/godaddy/sync-dns", post(api_ops_godaddy_sync_dns))
+        .route(
+            "/api/ops/godaddy/complete-setup",
+            post(api_ops_godaddy_complete_setup),
+        )
+        .route("/api/env", get(api_env_overview))
+        .route("/api/env/mode", post(api_env_save_mode))
+        .route("/api/ops/local/ca", get(api_ops_local_ca))
+        .route("/api/ops/local/ca/init", post(api_ops_local_ca_init))
+        .route("/api/ops/local/ca/download", get(api_ops_local_ca_download))
+        .route("/api/ops/local/certs", post(api_ops_local_issue_cert))
+        .route("/api/ops/local/sites", post(api_ops_local_deploy_site))
+        .route("/api/ops/local/lan-ufw", post(api_ops_local_lan_ufw))
+        .route("/api/ops/local/install-deb", post(api_ops_local_install_deb))
         .route(
             "/api/ops/nginx/site-config",
             get(api_ops_get_site_config).post(api_ops_save_site_config),
@@ -3375,6 +3410,403 @@ async fn api_ops_pm2_logs(
     }
     match tokio::task::spawn_blocking(move || pm2::get_pm2_logs(&q.user, &q.target, 120)).await {
         Ok(Ok(logs)) => Json(serde_json::json!({ "logs": logs })).into_response(),
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+#[derive(Deserialize)]
+struct GoDaddyRecordsQuery {
+    domain: String,
+    #[serde(default)]
+    filter_sub: bool,
+}
+
+async fn api_ops_godaddy_overview(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match tokio::task::spawn_blocking(godaddy::get_godaddy_overview).await {
+        Ok(ov) => Json(ov).into_response(),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_godaddy_save_token(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SaveGoDaddyTokenRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Saving GoDaddy API credentials requires 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || godaddy::save_godaddy_token(&req.token)).await {
+        Ok(Ok(msg)) => {
+            state.log("GoDaddy DNS / SSL", "Save GoDaddy Token", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_godaddy_delete_token(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Removing GoDaddy API credentials requires 'sudo bastion ui'.",
+        );
+    }
+    match godaddy::delete_godaddy_token() {
+        Ok(msg) => {
+            state.log("GoDaddy DNS / SSL", "Wipe GoDaddy Token", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_godaddy_list_records(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Query(q): Query<GoDaddyRecordsQuery>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Inspecting GoDaddy DNS records requires 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || godaddy::list_godaddy_dns_records(&q.domain, q.filter_sub)).await {
+        Ok(Ok(res)) => Json(res).into_response(),
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_godaddy_upsert_record(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<UpsertGoDaddyRecordRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Modifying GoDaddy DNS records requires 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || godaddy::upsert_godaddy_dns_record(&req)).await {
+        Ok(Ok(msg)) => {
+            state.log("GoDaddy DNS", "Upsert Record", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_godaddy_delete_record(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<DeleteGoDaddyRecordRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Deleting GoDaddy DNS records requires 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || godaddy::delete_godaddy_dns_record(&req)).await {
+        Ok(Ok(msg)) => {
+            state.log("GoDaddy DNS", "Delete Record", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_godaddy_sync_dns(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SyncGoDaddyDnsRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Syncing GoDaddy DNS records requires 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || godaddy::sync_godaddy_domain_dns(&req)).await {
+        Ok(Ok((zone, msg))) => {
+            state.log("GoDaddy DNS", "Sync Domain DNS", msg.clone());
+            Json(serde_json::json!({ "ok": true, "zone": zone, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_godaddy_complete_setup(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<GoDaddyCompleteSetupRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Running GoDaddy Complete Domain & SSL Setup requires 'sudo bastion ui'.",
+        );
+    }
+    if req.ssl_strategy == "wildcard_zero_token" {
+        let _ = crate::ops::prepare_zero_token_wildcard(
+            &state.backup_dir,
+            &ZeroTokenPrepareRequest {
+                base_domain: req.domain.clone(),
+                public_ipv4: req.target_ip.clone(),
+            },
+        );
+        if let Err(e) = crate::acme_dns::ensure_responder_running(&state.backup_dir).await {
+            return api_error(StatusCode::BAD_REQUEST, e.to_string());
+        }
+    }
+    let bdir = state.backup_dir.clone();
+    match tokio::task::spawn_blocking(move || godaddy::run_complete_godaddy_setup(&req, &bdir)).await {
+        Ok(Ok(res)) => {
+            state.log(
+                "GoDaddy DNS / SSL",
+                "Complete Domain Setup",
+                format!("{} | {}", res.dns_summary, res.cert_summary),
+            );
+            Json(res).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_env_overview(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    let bdir = state.backup_dir.clone();
+    match tokio::task::spawn_blocking(move || env_mode::detect_environment_overview(&bdir)).await {
+        Ok(ov) => Json(ov).into_response(),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_env_save_mode(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SaveServerModeRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Changing server environment mode requires 'sudo bastion ui'.",
+        );
+    }
+    match env_mode::save_mode_config(&state.backup_dir, &req) {
+        Ok(cfg) => {
+            state.log(
+                "Environment",
+                "Mode Updated",
+                format!("mode={} offline_override={}", cfg.mode, cfg.offline_override),
+            );
+            Json(serde_json::json!({ "ok": true, "config": cfg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_local_ca(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match tokio::task::spawn_blocking(env_mode::get_local_ca_status).await {
+        Ok(st) => Json(st).into_response(),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_local_ca_init(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<InitLocalCaRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Initializing Local Root CA requires 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || env_mode::init_local_ca(&req)).await {
+        Ok(Ok(msg)) => {
+            state.log("Local SSL", "Init Root CA", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_local_ca_download(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match env_mode::read_local_ca_cert_pem() {
+        Ok(pem) => (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, "application/x-x509-ca-cert"),
+                (
+                    header::CONTENT_DISPOSITION,
+                    "attachment; filename=\"bastion-local-root-ca.crt\"",
+                ),
+            ],
+            pem,
+        )
+            .into_response(),
+        Err(e) => api_error(StatusCode::NOT_FOUND, e.to_string()),
+    }
+}
+
+async fn api_ops_local_issue_cert(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<IssueLocalCertRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Issuing Local CA SSL certificates requires 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || env_mode::issue_local_ssl_cert(&req)).await {
+        Ok(Ok(info)) => {
+            state.log(
+                "Local SSL",
+                "Issued Offline SAN Cert",
+                format!("{} ({})", info.name, info.cert_path),
+            );
+            Json(serde_json::json!({ "ok": true, "cert": info })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_local_deploy_site(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<DeployLocalSiteRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Deploying Local LAN Nginx sites requires 'sudo bastion ui'.",
+        );
+    }
+    let bdir = state.backup_dir.clone();
+    match tokio::task::spawn_blocking(move || env_mode::deploy_local_lan_site(&req, &bdir)).await {
+        Ok(Ok(res)) => {
+            state.log("Local LAN", "Deploy Site", res.message.clone());
+            Json(res).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_local_lan_ufw(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<AllowLanUfwRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Modifying UFW LAN rules requires 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || env_mode::allow_lan_subnet_ufw(&req)).await {
+        Ok(Ok(msg)) => {
+            state.log("Firewall", "Allow LAN Subnet", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_local_install_deb(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<InstallDebRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing offline .deb packages requires 'sudo bastion ui'.",
+        );
+    }
+    match tokio::task::spawn_blocking(move || env_mode::install_local_deb_package(&req.path)).await {
+        Ok(Ok(msg)) => {
+            state.log("Local Packages", "Install .deb", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
         Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
         Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }

@@ -94,6 +94,10 @@ pub enum Commands {
         #[arg(long, default_value = "/etc/bastion/allowed_users")]
         allowlist_file: PathBuf,
 
+        /// Server environment mode: auto, cloud, or local (persisted when specified)
+        #[arg(long)]
+        mode: Option<String>,
+
         /// Skip root privilege warning/check (for read-only preview or local testing)
         #[arg(long, hide = true)]
         skip_root_check: bool,
@@ -112,6 +116,10 @@ pub enum Commands {
         /// Fixed access token (if omitted, generates a secure random token and saves it in /etc/bastion/ui.token)
         #[arg(long)]
         token: Option<String>,
+
+        /// Server environment mode: auto, cloud, or local (persisted when specified)
+        #[arg(long)]
+        mode: Option<String>,
     },
 
     /// Internal Certbot DNS-01 auth/cleanup hook for Zero-Token Wildcard SSL

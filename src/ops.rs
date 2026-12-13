@@ -166,6 +166,8 @@ pub struct NginxOverview {
     pub dns_do_plugin_installed: bool,
     pub do_token_configured: bool,
     pub do_token_masked: Option<String>,
+    pub gd_token_configured: bool,
+    pub gd_token_masked: Option<String>,
     pub public_ipv4: Option<String>,
     pub sites: Vec<NginxSiteInfo>,
     pub routes: Vec<NginxRoute>,
@@ -295,6 +297,7 @@ pub struct ZeroTokenStatusOverview {
     pub domains: Vec<crate::acme_dns::ZeroTokenDomainEntry>,
     pub certbot_installed: bool,
     pub do_token_still_present: bool,
+    pub gd_token_still_present: bool,
 }
 
 #[derive(Deserialize, Debug)]
@@ -1555,7 +1558,7 @@ pub fn delete_sudo_policy(username: &str) -> Result<()> {
 
 const DO_CREDS_PATH: &str = "/etc/letsencrypt/secrets/digitalocean.ini";
 
-fn is_nginx_installed() -> bool {
+pub fn is_nginx_installed() -> bool {
     Command::new("nginx")
         .arg("-v")
         .output()
@@ -1563,7 +1566,7 @@ fn is_nginx_installed() -> bool {
         .unwrap_or(false)
 }
 
-fn is_certbot_installed() -> bool {
+pub fn is_certbot_installed() -> bool {
     Command::new("certbot")
         .arg("--version")
         .output()
@@ -1571,7 +1574,7 @@ fn is_certbot_installed() -> bool {
         .unwrap_or(false)
 }
 
-fn is_nginx_running() -> bool {
+pub fn is_nginx_running() -> bool {
     Command::new("systemctl")
         .args(["is-active", "nginx"])
         .output()
@@ -1595,7 +1598,7 @@ fn is_dns_do_plugin_installed() -> bool {
         .unwrap_or(false)
 }
 
-fn mask_token(token: &str) -> String {
+pub fn mask_token(token: &str) -> String {
     let chars: Vec<char> = token.chars().collect();
     if chars.len() <= 10 {
         return "****".to_string();
@@ -1643,6 +1646,7 @@ pub fn get_nginx_overview() -> NginxOverview {
     let certbot_installed = is_certbot_installed();
     let dns_do_plugin_installed = is_dns_do_plugin_installed();
     let (do_token_configured, do_token_masked) = read_do_token_masked();
+    let (gd_token_configured, gd_token_masked) = crate::godaddy::read_godaddy_token_masked();
     let public_ipv4 = detect_public_ipv4();
 
     let mut sites = Vec::new();
@@ -1732,6 +1736,8 @@ pub fn get_nginx_overview() -> NginxOverview {
         dns_do_plugin_installed,
         do_token_configured,
         do_token_masked,
+        gd_token_configured,
+        gd_token_masked,
         public_ipv4,
         sites,
         routes,
@@ -1986,7 +1992,7 @@ pub fn validate_proxy_url(raw: &str) -> Result<String> {
     Ok(trimmed.to_string())
 }
 
-fn validate_email_opt(raw: &str) -> Result<Option<String>> {
+pub fn validate_email_opt(raw: &str) -> Result<Option<String>> {
     let s = raw.trim();
     if s.is_empty() {
         return Ok(None);
@@ -2006,7 +2012,7 @@ fn validate_email_opt(raw: &str) -> Result<Option<String>> {
     Ok(Some(s.to_string()))
 }
 
-fn allow_http_https_if_ufw_active() {
+pub fn allow_http_https_if_ufw_active() {
     if let Ok(out) = Command::new("ufw").arg("status").output() {
         if String::from_utf8_lossy(&out.stdout).contains("Status: active") {
             let _ = Command::new("ufw").args(["allow", "80/tcp"]).output();
@@ -2166,7 +2172,7 @@ server {{
     }
 }
 
-fn run_nginx_test_with_bucket_fix() -> std::result::Result<(), String> {
+pub fn run_nginx_test_with_bucket_fix() -> std::result::Result<(), String> {
     let out = match Command::new("nginx").arg("-t").output() {
         Ok(o) => o,
         Err(e) => return Err(format!("Failed to execute nginx -t: {}", e)),
@@ -2226,7 +2232,7 @@ fn run_certbot_nginx(domains: &[String], email: Option<&str>) -> Result<()> {
     Ok(())
 }
 
-fn generate_nginx_https_vhost_config(
+pub fn generate_nginx_https_vhost_config(
     domains: &[String],
     mode: &str,
     root_dir: &str,
@@ -2593,6 +2599,16 @@ pub fn setup_nginx_site(
                     },
                 )
                 .map(|r| r.cert_summary)
+            } else if !Path::new(DO_CREDS_PATH).exists()
+                && Path::new(crate::godaddy::GD_CREDS_PATH).exists()
+            {
+                crate::godaddy::issue_wildcard_ssl_godaddy(
+                    backup_dir,
+                    &base,
+                    email.as_deref(),
+                    60,
+                    false,
+                )
             } else {
                 issue_wildcard_ssl_digitalocean(&base, email.as_deref(), 60, false)
             };
@@ -3430,22 +3446,56 @@ pub fn issue_wildcard_ssl_digitalocean(
     ))
 }
 
+/// Discovers the authoritative nameserver hostname for a domain (or its parent zone) via `dig`.
+pub fn discover_authoritative_ns(domain: &str) -> Option<String> {
+    let clean = domain.trim().trim_end_matches('.').to_ascii_lowercase();
+    let labels: Vec<&str> = clean.split('.').collect();
+    for i in 0..labels.len().saturating_sub(1) {
+        let candidate = labels[i..].join(".");
+        if let Ok(out) = Command::new("dig")
+            .args(["+short", "NS", &candidate, "@1.1.1.1"])
+            .output()
+        {
+            if out.status.success() {
+                if let Some(ns) = String::from_utf8_lossy(&out.stdout)
+                    .lines()
+                    .map(|l| l.trim().trim_end_matches('.'))
+                    .find(|l| !l.is_empty() && l.contains('.'))
+                {
+                    return Some(ns.to_string());
+                }
+            }
+        }
+    }
+    None
+}
+
 /// Verifies Wildcard DNS, ACME TXT cleanup, TLS SANs on 127.0.0.1:443, and live HTTPS on the base domain.
 pub fn verify_wildcard_setup(domain_raw: &str) -> Result<WildcardVerifyReport> {
     let base = normalize_base_domain(domain_raw)?;
     let test_sub = format!("node1.{}", base);
     let acme_host = format!("_acme-challenge.{}", base);
     let mut checks = Vec::new();
+    let auth_ns = discover_authoritative_ns(&base);
+    let ns_label = auth_ns.as_deref().unwrap_or("1.1.1.1");
+    let ns_arg = format!("@{}", ns_label);
 
     // 1. Wildcard DNS check
     let dns_out = Command::new("dig")
-        .args(["+short", &test_sub, "@ns1.digitalocean.com"])
+        .args(["+short", &test_sub, &ns_arg])
         .output();
     let (dns_ok, dns_detail) = match dns_out {
         Ok(o) if o.status.success() => {
             let txt = String::from_utf8_lossy(&o.stdout).trim().to_string();
             let ips: Vec<&str> = txt.lines().filter(|l| !l.trim().is_empty()).collect();
-            (!ips.is_empty(), if ips.is_empty() { "No A record returned from ns1.digitalocean.com".to_string() } else { ips.join(", ") })
+            (
+                !ips.is_empty(),
+                if ips.is_empty() {
+                    format!("No A record returned from {}", ns_label)
+                } else {
+                    ips.join(", ")
+                },
+            )
         }
         _ => match Command::new("getent").args(["ahostsv4", &test_sub]).output() {
             Ok(o) if o.status.success() => {
@@ -3463,7 +3513,7 @@ pub fn verify_wildcard_setup(domain_raw: &str) -> Result<WildcardVerifyReport> {
 
     // 2. ACME TXT cleanup check
     let txt_out = Command::new("dig")
-        .args(["+short", "TXT", &acme_host, "@ns1.digitalocean.com"])
+        .args(["+short", "TXT", &acme_host, &ns_arg])
         .output();
     let (txt_ok, txt_detail) = match txt_out {
         Ok(o) if o.status.success() => {
@@ -3604,6 +3654,7 @@ pub fn get_zero_token_overview(backup_dir: &Path) -> ZeroTokenStatusOverview {
         domains: cfg.domains,
         certbot_installed: is_certbot_installed(),
         do_token_still_present: Path::new(DO_CREDS_PATH).exists(),
+        gd_token_still_present: Path::new(crate::godaddy::GD_CREDS_PATH).exists(),
     }
 }
 
@@ -3787,6 +3838,8 @@ pub fn verify_zero_token_delegation(
         }
     }
     if !pub_ok && local_ok {
+        let auth_ns = discover_authoritative_ns(&base).unwrap_or_else(|| "ns1.digitalocean.com".to_string());
+        let ns_arg = format!("@{}", auth_ns);
         if let Ok(ns_out) = Command::new("dig")
             .args([
                 "+norecurse",
@@ -3795,7 +3848,7 @@ pub fn verify_zero_token_delegation(
                 "+answer",
                 "NS",
                 &challenge_fqdn,
-                "@ns1.digitalocean.com",
+                &ns_arg,
             ])
             .output()
         {
@@ -3804,7 +3857,8 @@ pub fn verify_zero_token_delegation(
                 if txt.contains(&ns_fqdn.to_ascii_lowercase()) {
                     pub_ok = true;
                     pub_detail = format!(
-                        "NS delegation live at ns1.digitalocean.com -> {} (public recursive caches like 8.8.8.8 will refresh shortly; Let's Encrypt queries authoritative DNS directly)",
+                        "NS delegation live at {} -> {} (public recursive caches like 8.8.8.8 will refresh shortly; Let's Encrypt queries authoritative DNS directly)",
+                        auth_ns,
                         ns_fqdn
                     );
                 }
