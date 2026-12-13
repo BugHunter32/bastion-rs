@@ -172,3 +172,11 @@ sudo bastion --rules-dir /opt/bastion/rules ui --bind 127.0.0.1 --port 9443
 # Run unit and integration test suite
 cargo test
 ```
+
+---
+
+## License
+
+Copyright (C) 2026 BugHunter32
+
+Bastion-RS is free software: you can redistribute it and/or modify it under the terms of the **GNU Affero General Public License v3.0 (AGPL-3.0)** as published by the Free Software Foundation. See [LICENSE](LICENSE) for the full text.
