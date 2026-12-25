@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use crate::ai_chat::{self, ChatRequest, PullModelRequest};
 use crate::apps::{self, SaveManagedAppRequest, WireAppNginxRequest};
 use crate::backup;
 use crate::engine::{self, AuditStatus};
@@ -438,6 +439,12 @@ pub async fn start_ui_server(
             "/api/ops/springboot/:name/:action",
             post(api_ops_springboot_control),
         )
+        .route("/api/ops/ai", get(api_ops_ai_overview))
+        .route("/api/ops/ai/install", post(api_ops_ai_install))
+        .route("/api/ops/ai/power/:action", post(api_ops_ai_power))
+        .route("/api/ops/ai/pull", post(api_ops_ai_pull))
+        .route("/api/ops/ai/delete", post(api_ops_ai_delete))
+        .route("/api/ops/ai/chat", post(api_ops_ai_chat))
         .route("/api/ops/apps", get(api_ops_apps_list).post(api_ops_apps_save))
         .route("/api/ops/apps/wire-nginx", post(api_ops_apps_wire_nginx))
         .route("/api/ops/apps/:name/:action", post(api_ops_apps_control))
@@ -2905,6 +2912,130 @@ async fn api_ops_springboot_logs(
     match springboot::get_app_logs(&name) {
         Ok(logs) => Json(serde_json::json!({ "name": name, "logs": logs })).into_response(),
         Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+// --- Local AI DevOps Chatbot (Ollama) API ---
+
+async fn api_ops_ai_overview(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(ai_chat::get_overview()).into_response()
+}
+
+async fn api_ops_ai_install(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing Ollama requires running 'sudo bastion ui'.",
+        );
+    }
+    let res = tokio::task::spawn_blocking(ai_chat::install_ollama).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("AI Chatbot", "Installed Ollama", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_ai_power(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(action): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Starting/stopping Ollama requires running 'sudo bastion ui'.",
+        );
+    }
+    let act = action.clone();
+    let res = tokio::task::spawn_blocking(move || ai_chat::power_control(&act)).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("AI Chatbot", &action.to_uppercase(), msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_ai_pull(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<PullModelRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Downloading AI models requires running 'sudo bastion ui'.",
+        );
+    }
+    let model = req.model.clone();
+    let res = tokio::task::spawn_blocking(move || ai_chat::pull_model(&model)).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("AI Chatbot", "Downloaded Model", req.model.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_ai_delete(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<PullModelRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Deleting AI models requires running 'sudo bastion ui'.",
+        );
+    }
+    let model = req.model.clone();
+    let res = tokio::task::spawn_blocking(move || ai_chat::delete_model(&model)).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("AI Chatbot", "Deleted Model", req.model.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_ai_chat(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<ChatRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    let res = tokio::task::spawn_blocking(move || ai_chat::chat(&req)).await;
+    match res {
+        Ok(Ok(reply)) => Json(serde_json::json!({ "ok": true, "reply": reply })).into_response(),
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
     }
 }
 

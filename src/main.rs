@@ -1,4 +1,5 @@
 mod acme_dns;
+mod ai_chat;
 mod apps;
 mod backup;
 mod cli;
