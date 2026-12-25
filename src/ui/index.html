@@ -719,6 +719,10 @@
         <button data-tab="backups">
           <span class="nav-label"><span>🕰️</span><span>Backups &amp; Activity</span></span>
         </button>
+        <button data-tab="ai" id="tab-btn-ai">
+          <span class="nav-label"><span>🤖</span><span>Local AI Chatbot</span></span>
+          <span class="nav-pill" id="nav-badge-ai" style="display:none;"></span>
+        </button>
       </nav>
 
       <div class="sidebar-footer">
@@ -1600,6 +1604,67 @@
                 </tr>
               </thead>
               <tbody id="sb-apps-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: LOCAL AI DEVOPS CHATBOT (OLLAMA) -->
+      <section class="panel" id="panel-ai">
+        <div class="stats" id="ai-stats"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>🤖 Local AI Engine Power &amp; Setup (Ollama)</h2>
+            <div class="btn-row">
+              <span id="ai-status-badge"></span>
+              <button class="btn btn-sm" id="btn-reload-ai">Refresh</button>
+              <button class="btn btn-primary btn-sm" id="btn-ai-install" style="display:none;">⬇ One-Click Install Ollama</button>
+              <button class="btn btn-primary btn-sm" id="btn-ai-start" style="display:none;">⚡ Turn ON AI</button>
+              <button class="btn btn-danger btn-sm" id="btn-ai-stop" style="display:none;">⏻ Shut Down AI (Save RAM)</button>
+            </div>
+          </div>
+          <p style="margin:0;color:var(--muted);font-size:0.86rem;">
+            Run a private, offline DevOps AI assistant directly on this host. Keep it <strong>Shut Down</strong> when idle so it uses <strong>0 MB RAM &amp; 0% CPU</strong>, and turn it ON whenever you want to chat.
+          </p>
+          <div id="ai-action-progress" style="margin-top:10px;font-size:0.84rem;color:var(--accent);display:none;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>💬 Bastion AI Chat</h2>
+            <div class="btn-row">
+              <select id="ai-chat-model" style="width:auto;min-width:190px;"></select>
+              <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="ai-server-ctx" checked /> Server Context</label>
+              <button class="btn btn-sm" id="btn-ai-clear">Clear</button>
+            </div>
+          </div>
+          <div id="ai-chat-history" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;min-height:240px;max-height:400px;overflow-y:auto;margin-bottom:12px;">
+            <div style="color:var(--muted);font-size:0.86rem;">Download a model below, turn ON the AI engine, and ask any Linux, DevOps, Nginx, Docker, or security question.</div>
+          </div>
+          <div class="btn-row">
+            <input id="ai-chat-input" type="text" placeholder="Ask Bastion AI (e.g. 'How do I allow only 10.0.0.0/24 on port 5432 in UFW?')..." style="flex:1;" />
+            <button class="btn btn-primary" id="btn-ai-send">Send</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>📦 Recommended Local Models (Auto-Sized for Your Host RAM)</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th>Size</th>
+                  <th>Min RAM</th>
+                  <th>Best For</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="ai-catalog-tbody"></tbody>
             </table>
           </div>
         </div>
@@ -5248,6 +5313,175 @@
       }
     }
 
+    // --- Local AI Chatbot (Ollama) ---
+    let aiMessages = [];
+
+    function renderAiChat() {
+      const box = document.getElementById('ai-chat-history');
+      if (!aiMessages.length) {
+        box.innerHTML = '<div style="color:var(--muted);font-size:0.86rem;">Download a model below, turn ON the AI engine, and ask any Linux, DevOps, Nginx, Docker, or security question.</div>';
+        return;
+      }
+      box.innerHTML = aiMessages.map((m) => {
+        const isUser = m.role === 'user';
+        return `<div style="margin-bottom:12px;display:flex;flex-direction:column;align-items:${isUser ? 'flex-end' : 'flex-start'};">
+          <div style="font-size:0.72rem;color:var(--muted);margin-bottom:3px;">${isUser ? 'You' : '🤖 Bastion AI'}</div>
+          <div style="max-width:86%;padding:10px 13px;border-radius:10px;background:${isUser ? 'rgba(56,189,248,0.16)' : 'var(--surface-2)'};border:1px solid ${isUser ? 'rgba(56,189,248,0.35)' : 'var(--border)'};white-space:pre-wrap;word-break:break-word;font-size:0.88rem;">${esc(m.content)}</div>
+        </div>`;
+      }).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function loadAi() {
+      try {
+        const ai = await api('/api/ops/ai');
+        const badge = document.getElementById('ai-status-badge');
+        const navPill = document.getElementById('nav-badge-ai');
+        const btnInstall = document.getElementById('btn-ai-install');
+        const btnStart = document.getElementById('btn-ai-start');
+        const btnStop = document.getElementById('btn-ai-stop');
+
+        if (!ai.ollama_installed) {
+          badge.innerHTML = '<span class="badge badge-warn">NOT INSTALLED</span>';
+          navPill.style.display = 'none';
+          btnInstall.style.display = '';
+          btnStart.style.display = 'none';
+          btnStop.style.display = 'none';
+        } else if (ai.service_running) {
+          badge.innerHTML = '<span class="badge badge-pass">ON — READY</span>';
+          navPill.textContent = 'ON';
+          navPill.className = 'nav-pill pass';
+          navPill.style.display = 'inline-block';
+          btnInstall.style.display = 'none';
+          btnStart.style.display = 'none';
+          btnStop.style.display = '';
+        } else {
+          badge.innerHTML = '<span class="badge badge-muted">OFF — SAVING RAM</span>';
+          navPill.textContent = 'OFF';
+          navPill.className = 'nav-pill';
+          navPill.style.display = 'inline-block';
+          btnInstall.style.display = 'none';
+          btnStart.style.display = '';
+          btnStop.style.display = 'none';
+        }
+
+        document.getElementById('ai-stats').innerHTML = `
+          <div class="stat-card"><div class="stat-label">AI Engine</div><div class="stat-value" style="font-size:1.25rem;color:${ai.service_running ? 'var(--green)' : 'var(--muted)'}">${ai.service_running ? 'ON' : ai.ollama_installed ? 'SHUT DOWN' : 'NOT INSTALLED'}</div></div>
+          <div class="stat-card"><div class="stat-label">Host RAM</div><div class="stat-value">${ai.host_ram_gb} GB</div></div>
+          <div class="stat-card"><div class="stat-label">Downloaded Models</div><div class="stat-value">${(ai.installed_models || []).length}</div></div>
+        `;
+
+        const sel = document.getElementById('ai-chat-model');
+        const prev = sel.value;
+        if (ai.installed_models && ai.installed_models.length) {
+          sel.innerHTML = ai.installed_models.map((m) => `<option value="${esc(m.name)}">${esc(m.name)} (${esc(m.size)})</option>`).join('');
+          if (prev && ai.installed_models.some((m) => m.name === prev)) sel.value = prev;
+        } else {
+          sel.innerHTML = '<option value="">No models downloaded yet</option>';
+        }
+
+        const tbody = document.getElementById('ai-catalog-tbody');
+        tbody.innerHTML = (ai.catalog || []).map((m) => `
+          <tr>
+            <td class="mono"><strong>${esc(m.tag)}</strong></td>
+            <td class="mono">${esc(m.size_label)}</td>
+            <td><span class="badge ${m.fits_host ? 'badge-pass' : 'badge-warn'}">${m.min_ram_gb} GB+ ${m.fits_host ? '(Fits)' : '(Tight)'}</span></td>
+            <td style="font-size:0.83rem;color:var(--muted);">${esc(m.description)}</td>
+            <td>${m.installed ? '<span class="badge badge-pass">DOWNLOADED</span>' : '<span class="badge badge-muted">NOT DOWNLOADED</span>'}</td>
+            <td>
+              <div class="btn-row">
+                ${m.installed
+                  ? `<button class="btn btn-sm btn-primary" onclick="selectAiModel('${esc(m.tag)}')">Use</button>
+                     <button class="btn btn-sm btn-danger" onclick="deleteAiModel('${esc(m.tag)}')">Delete</button>`
+                  : `<button class="btn btn-sm btn-primary" onclick="pullAiModel('${esc(m.tag)}')">Download</button>`}
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.warn('loadAi:', err);
+      }
+    }
+
+    function selectAiModel(tag) {
+      const sel = document.getElementById('ai-chat-model');
+      sel.value = tag;
+      document.getElementById('ai-chat-input').focus();
+      toast(`Selected model: ${tag}`);
+    }
+
+    async function pullAiModel(tag) {
+      if (!confirm(`Download '${tag}' onto this host? (Ollama will be installed/started automatically if needed.)`)) return;
+      const prog = document.getElementById('ai-action-progress');
+      prog.style.display = 'block';
+      prog.style.color = 'var(--accent)';
+      prog.textContent = `Downloading '${tag}' (may take 1-3 minutes depending on connection)...`;
+      try {
+        const res = await api('/api/ops/ai/pull', {
+          method: 'POST',
+          body: JSON.stringify({ model: tag })
+        });
+        toast(res.message);
+        prog.style.display = 'none';
+        await loadAi();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        prog.style.color = '#fca5a5';
+        prog.textContent = err.message;
+        toast(err.message, true);
+      }
+    }
+
+    async function deleteAiModel(tag) {
+      if (!confirm(`Delete model '${tag}' from disk?`)) return;
+      try {
+        const res = await api('/api/ops/ai/delete', {
+          method: 'POST',
+          body: JSON.stringify({ model: tag })
+        });
+        toast(res.message);
+        await loadAi();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function sendAiChat() {
+      const input = document.getElementById('ai-chat-input');
+      const model = document.getElementById('ai-chat-model').value;
+      const text = input.value.trim();
+      if (!text) return;
+      if (!model) { toast('Download and select a model first.', true); return; }
+
+      aiMessages.push({ role: 'user', content: text });
+      input.value = '';
+      renderAiChat();
+
+      const btn = document.getElementById('btn-ai-send');
+      btn.disabled = true;
+      btn.textContent = 'Thinking...';
+      try {
+        const res = await api('/api/ops/ai/chat', {
+          method: 'POST',
+          body: JSON.stringify({
+            model,
+            messages: aiMessages.slice(-10),
+            include_server_context: document.getElementById('ai-server-ctx').checked
+          })
+        });
+        aiMessages.push({ role: 'assistant', content: res.reply });
+        renderAiChat();
+      } catch (err) {
+        aiMessages.push({ role: 'assistant', content: `Error: ${err.message}` });
+        renderAiChat();
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send';
+      }
+    }
+
     async function refreshAll() {
       await Promise.all([
         loadOverview(), loadAudit(), loadRules(), loadUsers(),
@@ -5255,7 +5489,7 @@
         loadSudoPolicies(), loadHealthAndLogs(), loadInfraAndAlerts(),
         loadDatabases(), loadIntrusion(), loadProcesses(),
         loadWireGuard(), loadFim(), loadFalco(), loadTetragon(), loadSpringBoot(),
-        loadManagedApps(), loadPm2(), loadGoDaddy(), loadEnvironmentAndLocal()
+        loadAi(), loadManagedApps(), loadPm2(), loadGoDaddy(), loadEnvironmentAndLocal()
       ]);
       await loadGroups();
       if (!lastFtpListing) await loadFtpServer(document.getElementById('ftp-server-path').value || '/var/www');
@@ -5324,6 +5558,49 @@
 
     // Spring Boot JAR drag-and-drop & deployment wiring
     document.getElementById('btn-reload-springboot').addEventListener('click', loadSpringBoot);
+    document.getElementById('btn-reload-ai').addEventListener('click', loadAi);
+    document.getElementById('btn-ai-install').addEventListener('click', async () => {
+      if (!confirm('Install Ollama locally on this host?')) return;
+      const prog = document.getElementById('ai-action-progress');
+      prog.style.display = 'block';
+      prog.textContent = 'Installing Ollama (30-60s)...';
+      try {
+        const res = await api('/api/ops/ai/install', { method: 'POST' });
+        toast(res.message);
+        prog.style.display = 'none';
+        await loadAi();
+      } catch (err) {
+        prog.style.color = '#fca5a5';
+        prog.textContent = err.message;
+        toast(err.message, true);
+      }
+    });
+    document.getElementById('btn-ai-start').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/ops/ai/power/start', { method: 'POST' });
+        toast(res.message);
+        await loadAi();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+    document.getElementById('btn-ai-stop').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/ops/ai/power/stop', { method: 'POST' });
+        toast(res.message);
+        await loadAi();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+    document.getElementById('btn-ai-send').addEventListener('click', sendAiChat);
+    document.getElementById('ai-chat-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); sendAiChat(); }
+    });
+    document.getElementById('btn-ai-clear').addEventListener('click', () => {
+      aiMessages = [];
+      renderAiChat();
+    });
     document.getElementById('btn-refresh-sb-logs').addEventListener('click', refreshSbLogs);
     const sbDrop = document.getElementById('sb-jar-drop');
     const sbJarInput = document.getElementById('sb-jar-input');
