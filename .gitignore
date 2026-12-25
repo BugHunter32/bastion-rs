@@ -1,5 +1,6 @@
 /target
 /dist
+/cvs
 **/*.rs.bk
 *.bak
 .DS_Store

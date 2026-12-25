@@ -2,8 +2,12 @@
 name = "bastion-rs"
 version = "0.2.0"
 edition = "2021"
-description = "A fast, idempotent, rule-based Linux server auditing, hardening, and user-management CLI & Web UI."
+description = "A fast, idempotent, YAML rule-based Linux server hardening, eBPF runtime security (Falco/Tetragon), and DevOps management CLI & Web Console."
 license = "AGPL-3.0-only"
+repository = "https://github.com/BugHunter32/bastion-rs"
+homepage = "https://github.com/BugHunter32/bastion-rs"
+keywords = ["linux", "security", "hardening", "devops", "ebpf"]
+categories = ["command-line-utilities", "development-tools"]
 
 [[bin]]
 name = "bastion"
