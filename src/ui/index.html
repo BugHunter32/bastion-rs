@@ -657,6 +657,13 @@
           <span class="nav-label"><span>🔍</span><span>File Integrity &amp; Alerts</span></span>
           <span class="nav-pill fail" id="nav-badge-fim" style="display:none;"></span>
         </button>
+        <button data-tab="falco" id="tab-btn-falco">
+          <span class="nav-label"><span>🦅</span><span>Falco Runtime</span></span>
+          <span class="nav-pill fail" id="nav-badge-falco" style="display:none;"></span>
+        </button>
+        <button data-tab="tetragon" id="tab-btn-tetragon">
+          <span class="nav-label"><span>🐝</span><span>Tetragon eBPF</span></span>
+        </button>
         <button data-tab="vpn" id="tab-btn-vpn">
           <span class="nav-label"><span>🛰️</span><span>WireGuard VPN</span></span>
         </button>
@@ -684,6 +691,9 @@
         </button>
         <button data-tab="pm2" id="tab-btn-pm2">
           <span class="nav-label"><span>⚙️</span><span>PM2 Manager</span></span>
+        </button>
+        <button data-tab="springboot" id="tab-btn-springboot">
+          <span class="nav-label"><span>☕</span><span>Spring Boot JAR</span></span>
         </button>
         <button data-tab="ftp">
           <span class="nav-label"><span>📂</span><span>File Transfer (FTP)</span></span>
@@ -1374,6 +1384,227 @@
       </section>
 
       <!-- TAB: ONE-CLICK WIREGUARD VPN -->
+      <!-- TAB: FALCO eBPF RUNTIME SECURITY -->
+      <section class="panel" id="panel-falco">
+        <div class="stats" id="falco-stats"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>🦅 Falco eBPF Runtime Security</h2>
+            <div class="btn-row">
+              <span id="falco-status-badge"></span>
+              <button class="btn btn-sm" id="btn-reload-falco">Refresh</button>
+            </div>
+          </div>
+
+          <div id="falco-install-box" style="display:none;">
+            <p style="margin:0 0 12px;color:var(--muted);font-size:0.88rem;">
+              Deploy CNCF <strong>Falco</strong> directly on this host in one click. Uses the official Falcosecurity APT repository and Modern eBPF CO-RE (zero kernel-header builds required on Ubuntu 22.04/24.04) to detect suspicious live syscalls, container escapes, and unauthorized file reads in real time.
+            </p>
+            <div class="btn-row">
+              <select id="falco-driver-select" style="width:auto;min-width:260px;">
+                <option value="modern_ebpf" selected>Modern eBPF (Recommended — zero headers)</option>
+                <option value="ebpf">Legacy eBPF probe</option>
+                <option value="kmod">Kernel module (kmod)</option>
+              </select>
+              <button class="btn btn-primary" id="btn-falco-install">🦅 One-Click Install &amp; Start Falco</button>
+            </div>
+            <div id="falco-install-progress" style="margin-top:10px;font-size:0.84rem;color:var(--accent);display:none;"></div>
+          </div>
+
+          <div id="falco-controls-box" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+              <div style="font-size:0.86rem;color:var(--muted);" id="falco-version-meta"></div>
+              <div class="btn-row">
+                <button class="btn btn-sm btn-primary" id="btn-falco-test">⚡ Trigger Test Alert</button>
+                <button class="btn btn-sm" id="btn-falco-start">Start</button>
+                <button class="btn btn-sm" id="btn-falco-restart">Restart</button>
+                <button class="btn btn-sm btn-danger" id="btn-falco-stop">Stop</button>
+                <button class="btn btn-sm btn-danger" id="btn-falco-uninstall">Uninstall</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Live Runtime Security Alerts</h2>
+          </div>
+          <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Priority</th>
+                  <th>Runtime Alert</th>
+                </tr>
+              </thead>
+              <tbody id="falco-alerts-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="falco-rules-card" style="display:none;">
+          <div class="card-header">
+            <h2>Custom Falco Rules (<code class="mono">/etc/falco/falco_rules.local.yaml</code>)</h2>
+            <button class="btn btn-primary btn-sm" id="btn-falco-save-rules">Validate &amp; Save Rules</button>
+          </div>
+          <textarea id="falco-rules-textarea" rows="10" placeholder="# Add custom Falco YAML rules here..."></textarea>
+        </div>
+      </section>
+
+      <!-- TAB: TETRAGON eBPF RUNTIME ENFORCEMENT -->
+      <section class="panel" id="panel-tetragon">
+        <div class="stats" id="tetragon-stats"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>🐝 Cilium Tetragon eBPF Runtime Security</h2>
+            <div class="btn-row">
+              <span id="tetragon-status-badge"></span>
+              <button class="btn btn-sm" id="btn-reload-tetragon">Refresh</button>
+            </div>
+          </div>
+
+          <div id="tetragon-install-box" style="display:none;">
+            <p style="margin:0 0 12px;color:var(--muted);font-size:0.88rem;">
+              Install <strong>Cilium Tetragon</strong> in one click from official GitHub releases. Tetragon hooks directly into the Linux kernel via eBPF CO-RE to observe and enforce <code>TracingPolicy</code> rules (syscall auditing &amp; inline process blocking).
+            </p>
+            <button class="btn btn-primary" id="btn-tetragon-install">🐝 One-Click Install &amp; Start Tetragon</button>
+            <div id="tetragon-install-progress" style="margin-top:10px;font-size:0.84rem;color:var(--accent);display:none;"></div>
+          </div>
+
+          <div id="tetragon-controls-box" style="display:none;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+              <div style="font-size:0.86rem;color:var(--muted);" id="tetragon-version-meta"></div>
+              <div class="btn-row">
+                <button class="btn btn-sm" id="btn-tetragon-start">Start</button>
+                <button class="btn btn-sm" id="btn-tetragon-restart">Restart</button>
+                <button class="btn btn-sm btn-danger" id="btn-tetragon-stop">Stop</button>
+                <button class="btn btn-sm btn-danger" id="btn-tetragon-uninstall">Uninstall</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" id="tetragon-policies-card" style="display:none;">
+          <div class="card-header">
+            <h2>TracingPolicies (<code class="mono">/etc/tetragon/tetragon.tp.d/</code>)</h2>
+            <div class="btn-row">
+              <button class="btn btn-sm" onclick="applyTetragonPreset('monitor-sensitive-files')">+ Preset: Sensitive Files</button>
+              <button class="btn btn-sm" onclick="applyTetragonPreset('monitor-tcp-connect')">+ Preset: Outbound TCP</button>
+            </div>
+          </div>
+          <div id="tetragon-policies-list" style="margin-bottom:14px;"></div>
+          <div class="form-grid" style="align-items:end;">
+            <div>
+              <label for="tp-filename">New Policy Filename</label>
+              <input id="tp-filename" type="text" placeholder="e.g. custom-audit.yaml" />
+            </div>
+            <div>
+              <button class="btn btn-primary btn-sm" id="btn-save-tp">Save TracingPolicy &amp; Reload</button>
+            </div>
+          </div>
+          <textarea id="tp-yaml" rows="8" placeholder="Paste Cilium TracingPolicy YAML here..."></textarea>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Live Tetragon Runtime Events</h2>
+          </div>
+          <div class="table-wrap" style="max-height:360px;overflow-y:auto;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Type</th>
+                  <th>Process</th>
+                  <th>Event Details</th>
+                </tr>
+              </thead>
+              <tbody id="tetragon-events-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB: SPRING BOOT JAR + PM2 DEPLOYER -->
+      <section class="panel" id="panel-springboot">
+        <div class="stats" id="springboot-stats"></div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>☕ One-Click Spring Boot JAR Deployment (PM2 + Auto-JDK)</h2>
+            <button class="btn btn-sm" id="btn-reload-springboot">Refresh</button>
+          </div>
+          <p style="margin:0 0 12px;color:var(--muted);font-size:0.86rem;">
+            Drag &amp; drop a Spring Boot <code>.jar</code> (and optionally <code>pom.xml</code>). Bastion auto-detects the required JDK version, installs OpenJDK &amp; PM2 if missing, externalizes <code>application.properties</code>, and launches the app with one click.
+          </p>
+
+          <div class="drop-area" id="sb-jar-drop">
+            <div style="font-size:1.25rem;margin-bottom:4px;">📦</div>
+            <strong id="sb-jar-label">Drag &amp; drop your Spring Boot .jar here (or click to browse)</strong>
+            <div id="sb-jdk-detected" style="margin-top:6px;font-size:0.82rem;color:var(--accent);"></div>
+            <input type="file" id="sb-jar-input" accept=".jar" style="display:none;" />
+          </div>
+
+          <div class="form-grid">
+            <div>
+              <label for="sb-app-name">App Name (PM2 Process Name)</label>
+              <input id="sb-app-name" type="text" placeholder="e.g. orders-api" />
+            </div>
+            <div>
+              <label for="sb-jdk-version">JDK Version (Auto from pom.xml / JAR)</label>
+              <select id="sb-jdk-version">
+                <option value="">Auto-detect (Recommended)</option>
+                <option value="8">OpenJDK 8</option>
+                <option value="11">OpenJDK 11</option>
+                <option value="17">OpenJDK 17 (LTS)</option>
+                <option value="21">OpenJDK 21 (LTS)</option>
+              </select>
+            </div>
+            <div>
+              <label for="sb-jvm-opts">JVM Options (optional)</label>
+              <input id="sb-jvm-opts" type="text" placeholder="-Xms256m -Xmx512m" />
+            </div>
+            <div>
+              <label for="sb-pom-input">Optional pom.xml (if not inside JAR)</label>
+              <input id="sb-pom-input" type="file" accept=".xml" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="sb-props-textarea">application.properties (externalized override — editable anytime after deploy)</label>
+            <textarea id="sb-props-textarea" rows="8" placeholder="server.port=8080&#10;spring.profiles.active=prod&#10;# Drop a JAR to auto-load its bundled application.properties..."></textarea>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btn-sb-deploy">🚀 One-Click Deploy JAR with PM2</button>
+            <span id="sb-deploy-status" style="font-size:0.84rem;color:var(--accent);"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Deployed Spring Boot Applications</h2>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>App</th>
+                  <th>Status</th>
+                  <th>JDK</th>
+                  <th>Memory / PID</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="sb-apps-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <section class="panel" id="panel-vpn">
         <div class="page-intro">
           <div>
@@ -3113,6 +3344,33 @@
     <div id="cmd-list" style="max-height:320px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;"></div>
   </dialog>
 
+  <!-- Spring Boot application.properties Dialog -->
+  <dialog id="dlg-sb-props" style="width:min(820px, calc(100vw - 32px));max-height:88vh;">
+    <h3 id="dlg-sb-props-title">Edit application.properties</h3>
+    <div class="field">
+      <textarea id="dlg-sb-props-text" rows="16"></textarea>
+    </div>
+    <div class="btn-row" style="justify-content:space-between;margin-top:12px;">
+      <label class="checkbox-row"><input type="checkbox" id="dlg-sb-props-restart" checked /> Restart PM2 process after saving</label>
+      <div class="btn-row">
+        <button type="button" class="btn" onclick="document.getElementById('dlg-sb-props').close()">Cancel</button>
+        <button type="button" class="btn btn-primary" id="btn-dlg-sb-props-save">Save Properties</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Spring Boot Logs Dialog -->
+  <dialog id="dlg-sb-logs" style="width:min(900px, calc(100vw - 32px));max-height:88vh;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+      <h3 id="dlg-sb-logs-title" style="margin:0;">Spring Boot Logs</h3>
+      <div class="btn-row">
+        <button type="button" class="btn btn-sm" id="btn-refresh-sb-logs">Refresh</button>
+        <button type="button" class="btn btn-sm" onclick="document.getElementById('dlg-sb-logs').close()">Close</button>
+      </div>
+    </div>
+    <pre class="yaml-preview" id="dlg-sb-logs-pre" style="max-height:62vh;overflow-y:auto;white-space:pre-wrap;word-break:break-word;">Loading logs...</pre>
+  </dialog>
+
   <div id="toast" role="status" aria-live="polite">
     <span id="toast-msg"></span>
     <button type="button" id="toast-close" aria-label="Dismiss notification">✕</button>
@@ -4691,14 +4949,313 @@
       }
     }
 
+    // --- Falco eBPF Runtime Security ---
+    async function loadFalco() {
+      try {
+        const f = await api('/api/ops/falco');
+        const badge = document.getElementById('falco-status-badge');
+        const navPill = document.getElementById('nav-badge-falco');
+        if (f.critical_count > 0) {
+          navPill.textContent = String(f.critical_count);
+          navPill.style.display = 'inline-block';
+        } else {
+          navPill.style.display = 'none';
+        }
+
+        if (!f.installed) {
+          badge.innerHTML = '<span class="badge badge-warn">NOT INSTALLED</span>';
+          document.getElementById('falco-install-box').style.display = 'block';
+          document.getElementById('falco-controls-box').style.display = 'none';
+          document.getElementById('falco-rules-card').style.display = 'none';
+        } else {
+          badge.innerHTML = f.active
+            ? '<span class="badge badge-pass">ACTIVE (MONITORING)</span>'
+            : '<span class="badge badge-fail">STOPPED</span>';
+          document.getElementById('falco-install-box').style.display = 'none';
+          document.getElementById('falco-controls-box').style.display = 'block';
+          document.getElementById('falco-rules-card').style.display = 'block';
+          document.getElementById('falco-version-meta').innerHTML =
+            `<strong style="color:var(--text);">${esc(f.version)}</strong> · Unit: <code class="mono">${esc(f.service_unit)}</code>`;
+          const ta = document.getElementById('falco-rules-textarea');
+          if (document.activeElement !== ta) {
+            ta.value = f.local_rules_yaml || '';
+          }
+        }
+
+        document.getElementById('falco-stats').innerHTML = `
+          <div class="stat-card"><div class="stat-label">Falco Status</div><div class="stat-value" style="font-size:1.25rem;color:${f.active ? 'var(--green)' : f.installed ? 'var(--red)' : 'var(--amber)'}">${f.active ? 'ACTIVE' : f.installed ? 'STOPPED' : 'NOT INSTALLED'}</div></div>
+          <div class="stat-card"><div class="stat-label">Modern eBPF (CO-RE)</div><div class="stat-value" style="font-size:1.2rem;color:${f.modern_ebpf_supported ? 'var(--green)' : 'var(--amber)'}">${f.modern_ebpf_supported ? 'SUPPORTED' : 'FALLBACK'}</div><div class="mono" style="font-size:0.75rem;color:var(--muted);">${esc(f.kernel_version)}</div></div>
+          <div class="stat-card"><div class="stat-label">Recent Alerts</div><div class="stat-value">${f.alert_count}</div></div>
+          <div class="stat-card"><div class="stat-label">High / Critical</div><div class="stat-value" style="color:${f.critical_count > 0 ? 'var(--red)' : 'var(--green)'}">${f.critical_count}</div></div>
+        `;
+
+        const tbody = document.getElementById('falco-alerts-tbody');
+        if (!f.installed) {
+          tbody.innerHTML = '<tr><td colspan="3" style="color:var(--muted);">Install Falco above to start capturing live eBPF kernel runtime alerts.</td></tr>';
+        } else if (!f.alerts || !f.alerts.length) {
+          tbody.innerHTML = '<tr><td colspan="3" style="color:var(--muted);">No runtime alerts recorded yet. Click "Trigger Test Alert" to verify detection.</td></tr>';
+        } else {
+          tbody.innerHTML = f.alerts.map((a) => {
+            const pBadge = ['CRITICAL', 'EMERGENCY', 'ALERT', 'ERROR'].includes(a.priority)
+              ? 'badge-fail'
+              : a.priority === 'WARNING'
+                ? 'badge-warn'
+                : 'badge-info';
+            return `<tr>
+              <td class="mono" style="white-space:nowrap;">${esc(a.timestamp)}</td>
+              <td><span class="badge ${pBadge}">${esc(a.priority)}</span></td>
+              <td class="mono" style="font-size:0.8rem;word-break:break-word;">${esc(a.message)}</td>
+            </tr>`;
+          }).join('');
+        }
+      } catch (err) {
+        console.warn('loadFalco:', err);
+      }
+    }
+
+    async function falcoControl(action) {
+      if ((action === 'stop' || action === 'uninstall') && !confirm(`${action.toUpperCase()} Falco on this host?`)) return;
+      try {
+        const res = await api(`/api/ops/falco/${encodeURIComponent(action)}`, { method: 'POST' });
+        toast(res.message);
+        await loadFalco();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // --- Tetragon eBPF Runtime Security ---
+    async function loadTetragon() {
+      try {
+        const t = await api('/api/ops/tetragon');
+        const badge = document.getElementById('tetragon-status-badge');
+        if (!t.installed) {
+          badge.innerHTML = '<span class="badge badge-warn">NOT INSTALLED</span>';
+          document.getElementById('tetragon-install-box').style.display = 'block';
+          document.getElementById('tetragon-controls-box').style.display = 'none';
+          document.getElementById('tetragon-policies-card').style.display = 'none';
+        } else {
+          badge.innerHTML = t.active
+            ? '<span class="badge badge-pass">ACTIVE (ENFORCING)</span>'
+            : '<span class="badge badge-fail">STOPPED</span>';
+          document.getElementById('tetragon-install-box').style.display = 'none';
+          document.getElementById('tetragon-controls-box').style.display = 'block';
+          document.getElementById('tetragon-policies-card').style.display = 'block';
+          document.getElementById('tetragon-version-meta').innerHTML =
+            `<strong style="color:var(--text);">${esc(t.version)}</strong> · Policies: <strong>${(t.policies || []).length}</strong>`;
+
+          const pList = document.getElementById('tetragon-policies-list');
+          pList.innerHTML = (t.policies && t.policies.length)
+            ? t.policies.map((p) => `
+                <details style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;background:var(--bg);">
+                  <summary style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                    <span><strong class="mono">${esc(p.name)}</strong> <span class="badge badge-muted">${esc(p.filename)}</span></span>
+                    <button class="btn btn-sm btn-danger" onclick="event.preventDefault();deleteTetragonPolicy('${esc(p.filename)}')">Delete</button>
+                  </summary>
+                  <pre class="yaml-preview">${esc(p.yaml)}</pre>
+                </details>
+              `).join('')
+            : '<p style="color:var(--muted);font-size:0.84rem;">No TracingPolicies installed yet. Click a Preset button above or add custom YAML below.</p>';
+        }
+
+        document.getElementById('tetragon-stats').innerHTML = `
+          <div class="stat-card"><div class="stat-label">Tetragon Status</div><div class="stat-value" style="font-size:1.25rem;color:${t.active ? 'var(--green)' : t.installed ? 'var(--red)' : 'var(--amber)'}">${t.active ? 'ACTIVE' : t.installed ? 'STOPPED' : 'NOT INSTALLED'}</div></div>
+          <div class="stat-card"><div class="stat-label">Kernel BTF</div><div class="stat-value" style="font-size:1.2rem;color:${t.btf_supported ? 'var(--green)' : 'var(--amber)'}">${t.btf_supported ? 'READY' : 'MISSING'}</div><div class="mono" style="font-size:0.75rem;color:var(--muted);">${esc(t.kernel_version)}</div></div>
+          <div class="stat-card"><div class="stat-label">TracingPolicies</div><div class="stat-value">${(t.policies || []).length}</div></div>
+          <div class="stat-card"><div class="stat-label">Recent Events</div><div class="stat-value">${t.event_count}</div></div>
+        `;
+
+        const tbody = document.getElementById('tetragon-events-tbody');
+        if (!t.installed) {
+          tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">Install Tetragon above to capture live eBPF process and kprobe events.</td></tr>';
+        } else if (!t.events || !t.events.length) {
+          tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted);">No Tetragon events recorded yet.</td></tr>';
+        } else {
+          tbody.innerHTML = t.events.map((e) => `
+            <tr>
+              <td class="mono" style="white-space:nowrap;">${esc(e.timestamp)}</td>
+              <td><span class="badge ${e.event_type.includes('KPROBE') ? 'badge-warn' : 'badge-info'}">${esc(e.event_type)}</span></td>
+              <td class="mono">${esc(e.process)}</td>
+              <td class="mono" style="font-size:0.8rem;word-break:break-word;">${esc(e.summary)}</td>
+            </tr>
+          `).join('');
+        }
+      } catch (err) {
+        console.warn('loadTetragon:', err);
+      }
+    }
+
+    async function tetragonControl(action) {
+      if ((action === 'stop' || action === 'uninstall') && !confirm(`${action.toUpperCase()} Tetragon on this host?`)) return;
+      try {
+        const res = await api(`/api/ops/tetragon/${encodeURIComponent(action)}`, { method: 'POST' });
+        toast(res.message);
+        await loadTetragon();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function applyTetragonPreset(preset) {
+      try {
+        const res = await api('/api/ops/tetragon/presets', {
+          method: 'POST',
+          body: JSON.stringify({ preset })
+        });
+        toast(res.message);
+        await loadTetragon();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    async function deleteTetragonPolicy(filename) {
+      if (!confirm(`Delete TracingPolicy '${filename}'?`)) return;
+      try {
+        const res = await api(`/api/ops/tetragon/policies/${encodeURIComponent(filename)}`, { method: 'DELETE' });
+        toast(res.message);
+        await loadTetragon();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
+    // --- Spring Boot JAR + PM2 + Auto-JDK ---
+    let selectedSbJarFile = null;
+    let cachedSbApps = [];
+    let activeSbAppName = '';
+
+    async function loadSpringBoot() {
+      try {
+        const sb = await api('/api/ops/springboot');
+        cachedSbApps = sb.apps || [];
+        const jdksLabel = (sb.installed_jdks && sb.installed_jdks.length)
+          ? sb.installed_jdks.map((j) => `JDK ${j.major}`).join(', ')
+          : 'Auto-install on deploy';
+
+        document.getElementById('springboot-stats').innerHTML = `
+          <div class="stat-card"><div class="stat-label">PM2 Runtime</div><div class="stat-value" style="font-size:1.25rem;color:${sb.pm2_installed ? 'var(--green)' : 'var(--amber)'}">${sb.pm2_installed ? 'READY' : 'AUTO-INSTALL'}</div></div>
+          <div class="stat-card"><div class="stat-label">Installed JDKs</div><div class="stat-value" style="font-size:1.05rem;">${esc(jdksLabel)}</div></div>
+          <div class="stat-card"><div class="stat-label">Deployed JAR Apps</div><div class="stat-value">${cachedSbApps.length}</div></div>
+        `;
+
+        const tbody = document.getElementById('sb-apps-tbody');
+        if (!cachedSbApps.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No Spring Boot JARs deployed yet. Drag &amp; drop a .jar above to deploy in one click.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = cachedSbApps.map((a) => `
+          <tr>
+            <td><strong>${esc(a.app_name)}</strong><div class="mono" style="font-size:0.75rem;color:var(--muted);">${esc(a.jar_filename)}</div></td>
+            <td><span class="badge ${a.status === 'online' ? 'badge-pass' : 'badge-fail'}">${esc(a.status.toUpperCase())}</span></td>
+            <td><span class="badge badge-info">OpenJDK ${a.jdk_version}</span></td>
+            <td class="mono">${a.memory_mb} MB · PID ${a.pid ?? '-'}</td>
+            <td>
+              <div class="btn-row">
+                <button class="btn btn-sm btn-primary" onclick="openSbPropsDialog('${esc(a.app_name)}')">Edit Properties</button>
+                <button class="btn btn-sm" onclick="openSbLogsDialog('${esc(a.app_name)}')">Logs</button>
+                <button class="btn btn-sm" onclick="sbControl('${esc(a.app_name)}','restart')">Restart</button>
+                ${a.status === 'online'
+                  ? `<button class="btn btn-sm btn-danger" onclick="sbControl('${esc(a.app_name)}','stop')">Stop</button>`
+                  : `<button class="btn btn-sm" onclick="sbControl('${esc(a.app_name)}','start')">Start</button>`}
+                <button class="btn btn-sm btn-danger" onclick="sbControl('${esc(a.app_name)}','delete')">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `).join('');
+      } catch (err) {
+        console.warn('loadSpringBoot:', err);
+      }
+    }
+
+    async function inspectSelectedSpringBootFiles() {
+      const pomInput = document.getElementById('sb-pom-input');
+      const pomFile = pomInput.files && pomInput.files[0] ? pomInput.files[0] : null;
+      if (!selectedSbJarFile && !pomFile) return;
+
+      const badge = document.getElementById('sb-jdk-detected');
+      badge.textContent = 'Inspecting JAR / pom.xml for JDK version and application.properties...';
+      const form = new FormData();
+      if (selectedSbJarFile) form.append('jar', selectedSbJarFile, selectedSbJarFile.name);
+      if (pomFile) form.append('pom', pomFile, pomFile.name);
+
+      try {
+        const res = await fetch('/api/ops/springboot/inspect', {
+          method: 'POST',
+          headers: { 'X-Bastion-Token': token },
+          body: form
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Inspection failed');
+
+        if (data.suggested_app_name && !document.getElementById('sb-app-name').value.trim()) {
+          document.getElementById('sb-app-name').value = data.suggested_app_name;
+        }
+        if (data.detected_jdk) {
+          badge.textContent = `✓ Auto-detected OpenJDK ${data.detected_jdk} (from ${data.jdk_source})`;
+          const sel = document.getElementById('sb-jdk-version');
+          if ([...sel.options].some((o) => o.value === String(data.detected_jdk))) {
+            sel.value = String(data.detected_jdk);
+          }
+        } else {
+          badge.textContent = `No explicit JDK version found — will default to OpenJDK 17`;
+        }
+        if (data.bundled_properties && !document.getElementById('sb-props-textarea').value.trim()) {
+          document.getElementById('sb-props-textarea').value = data.bundled_properties;
+        }
+      } catch (err) {
+        badge.textContent = err.message;
+      }
+    }
+
+    function openSbPropsDialog(appName) {
+      activeSbAppName = appName;
+      const app = cachedSbApps.find((a) => a.app_name === appName);
+      document.getElementById('dlg-sb-props-title').textContent = `application.properties — ${appName}`;
+      document.getElementById('dlg-sb-props-text').value = app ? app.application_properties : '';
+      document.getElementById('dlg-sb-props').showModal();
+    }
+
+    async function openSbLogsDialog(appName) {
+      activeSbAppName = appName;
+      document.getElementById('dlg-sb-logs-title').textContent = `PM2 Logs — ${appName}`;
+      document.getElementById('dlg-sb-logs-pre').textContent = 'Loading logs...';
+      document.getElementById('dlg-sb-logs').showModal();
+      await refreshSbLogs();
+    }
+
+    async function refreshSbLogs() {
+      if (!activeSbAppName) return;
+      try {
+        const data = await api(`/api/ops/springboot/${encodeURIComponent(activeSbAppName)}/logs`);
+        document.getElementById('dlg-sb-logs-pre').textContent = data.logs || '(no logs yet)';
+      } catch (err) {
+        document.getElementById('dlg-sb-logs-pre').textContent = `Error: ${err.message}`;
+      }
+    }
+
+    async function sbControl(appName, action) {
+      if ((action === 'delete' || action === 'stop') && !confirm(`${action.toUpperCase()} Spring Boot app '${appName}'?`)) return;
+      try {
+        const res = await api(`/api/ops/springboot/${encodeURIComponent(appName)}/${action}`, { method: 'POST' });
+        toast(res.message);
+        await loadSpringBoot();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    }
+
     async function refreshAll() {
       await Promise.all([
         loadOverview(), loadAudit(), loadRules(), loadUsers(),
         loadBackupsAndActivity(), loadDrops(), loadPorts(),
         loadSudoPolicies(), loadHealthAndLogs(), loadInfraAndAlerts(),
         loadDatabases(), loadIntrusion(), loadProcesses(),
-        loadWireGuard(), loadFim(), loadManagedApps(), loadPm2(),
-        loadGoDaddy(), loadEnvironmentAndLocal()
+        loadWireGuard(), loadFim(), loadFalco(), loadTetragon(), loadSpringBoot(),
+        loadManagedApps(), loadPm2(), loadGoDaddy(), loadEnvironmentAndLocal()
       ]);
       await loadGroups();
       if (!lastFtpListing) await loadFtpServer(document.getElementById('ftp-server-path').value || '/var/www');
@@ -4718,6 +5275,193 @@
     document.getElementById('btn-reload-rules').addEventListener('click', loadRules);
     document.getElementById('btn-reload-users').addEventListener('click', loadUsers);
     document.getElementById('btn-reload-backups').addEventListener('click', loadBackupsAndActivity);
+    document.getElementById('btn-reload-falco').addEventListener('click', loadFalco);
+    document.getElementById('btn-reload-tetragon').addEventListener('click', loadTetragon);
+    document.getElementById('btn-tetragon-start').addEventListener('click', () => tetragonControl('start'));
+    document.getElementById('btn-tetragon-restart').addEventListener('click', () => tetragonControl('restart'));
+    document.getElementById('btn-tetragon-stop').addEventListener('click', () => tetragonControl('stop'));
+    document.getElementById('btn-tetragon-uninstall').addEventListener('click', () => tetragonControl('uninstall'));
+
+    document.getElementById('btn-tetragon-install').addEventListener('click', async () => {
+      if (!confirm('Download and install Cilium Tetragon on this host?')) return;
+      const btn = document.getElementById('btn-tetragon-install');
+      const prog = document.getElementById('tetragon-install-progress');
+      btn.disabled = true;
+      prog.style.display = 'block';
+      prog.textContent = 'Downloading & installing Cilium Tetragon from GitHub Releases (30-60s)...';
+      try {
+        const res = await api('/api/ops/tetragon/install', { method: 'POST' });
+        toast(res.message);
+        prog.style.display = 'none';
+        await loadTetragon();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        prog.style.color = '#fca5a5';
+        prog.textContent = err.message;
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btn-save-tp').addEventListener('click', async () => {
+      const filename = document.getElementById('tp-filename').value.trim();
+      const yaml = document.getElementById('tp-yaml').value;
+      if (!filename || !yaml.trim()) { toast('Enter a filename and TracingPolicy YAML.', true); return; }
+      try {
+        const res = await api('/api/ops/tetragon/policies', {
+          method: 'POST',
+          body: JSON.stringify({ filename, yaml })
+        });
+        toast(res.message);
+        document.getElementById('tp-filename').value = '';
+        document.getElementById('tp-yaml').value = '';
+        await loadTetragon();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    // Spring Boot JAR drag-and-drop & deployment wiring
+    document.getElementById('btn-reload-springboot').addEventListener('click', loadSpringBoot);
+    document.getElementById('btn-refresh-sb-logs').addEventListener('click', refreshSbLogs);
+    const sbDrop = document.getElementById('sb-jar-drop');
+    const sbJarInput = document.getElementById('sb-jar-input');
+    sbDrop.addEventListener('click', () => sbJarInput.click());
+    sbDrop.addEventListener('dragover', (e) => { e.preventDefault(); sbDrop.classList.add('drag'); });
+    sbDrop.addEventListener('dragleave', () => sbDrop.classList.remove('drag'));
+    sbDrop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      sbDrop.classList.remove('drag');
+      const f = e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) {
+        selectedSbJarFile = f;
+        document.getElementById('sb-jar-label').textContent = `Selected JAR: ${f.name} (${fmtBytes(f.size)})`;
+        inspectSelectedSpringBootFiles();
+      }
+    });
+    sbJarInput.addEventListener('change', () => {
+      const f = sbJarInput.files && sbJarInput.files[0];
+      if (f) {
+        selectedSbJarFile = f;
+        document.getElementById('sb-jar-label').textContent = `Selected JAR: ${f.name} (${fmtBytes(f.size)})`;
+        inspectSelectedSpringBootFiles();
+      }
+    });
+    document.getElementById('sb-pom-input').addEventListener('change', inspectSelectedSpringBootFiles);
+
+    document.getElementById('btn-sb-deploy').addEventListener('click', async () => {
+      if (!selectedSbJarFile) { toast('Drag & drop a Spring Boot .jar file first.', true); return; }
+      const btn = document.getElementById('btn-sb-deploy');
+      const st = document.getElementById('sb-deploy-status');
+      btn.disabled = true;
+      st.textContent = 'Uploading JAR, ensuring matching OpenJDK & PM2, and starting app...';
+
+      const form = new FormData();
+      form.append('jar', selectedSbJarFile, selectedSbJarFile.name);
+      const pomInput = document.getElementById('sb-pom-input');
+      if (pomInput.files && pomInput.files[0]) {
+        form.append('pom', pomInput.files[0], pomInput.files[0].name);
+      }
+      form.append('app_name', document.getElementById('sb-app-name').value.trim());
+      form.append('jdk_version', document.getElementById('sb-jdk-version').value);
+      form.append('jvm_opts', document.getElementById('sb-jvm-opts').value.trim());
+      form.append('application_properties', document.getElementById('sb-props-textarea').value);
+
+      try {
+        const res = await fetch('/api/ops/springboot/deploy', {
+          method: 'POST',
+          headers: { 'X-Bastion-Token': token },
+          body: form
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Deployment failed');
+        toast(data.message);
+        st.textContent = `✓ ${data.message}`;
+        selectedSbJarFile = null;
+        document.getElementById('sb-jar-label').textContent = 'Drag & drop your Spring Boot .jar here (or click to browse)';
+        await loadSpringBoot();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        st.textContent = err.message;
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btn-dlg-sb-props-save').addEventListener('click', async () => {
+      if (!activeSbAppName) return;
+      try {
+        const res = await api(`/api/ops/springboot/${encodeURIComponent(activeSbAppName)}/properties`, {
+          method: 'POST',
+          body: JSON.stringify({
+            properties: document.getElementById('dlg-sb-props-text').value,
+            restart: document.getElementById('dlg-sb-props-restart').checked
+          })
+        });
+        document.getElementById('dlg-sb-props').close();
+        toast(res.message);
+        await loadSpringBoot();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+    document.getElementById('btn-falco-start').addEventListener('click', () => falcoControl('start'));
+    document.getElementById('btn-falco-restart').addEventListener('click', () => falcoControl('restart'));
+    document.getElementById('btn-falco-stop').addEventListener('click', () => falcoControl('stop'));
+    document.getElementById('btn-falco-uninstall').addEventListener('click', () => falcoControl('uninstall'));
+
+    document.getElementById('btn-falco-install').addEventListener('click', async () => {
+      const driver = document.getElementById('falco-driver-select').value;
+      if (!confirm(`Install and start Falco on this host using the '${driver}' driver?`)) return;
+      const btn = document.getElementById('btn-falco-install');
+      const prog = document.getElementById('falco-install-progress');
+      btn.disabled = true;
+      prog.style.display = 'block';
+      prog.textContent = 'Installing Falco from official Falcosecurity APT repo (this may take 30-60 seconds)...';
+      try {
+        const res = await api('/api/ops/falco/install', {
+          method: 'POST',
+          body: JSON.stringify({ driver })
+        });
+        toast(res.message);
+        prog.style.display = 'none';
+        await loadFalco();
+        await loadBackupsAndActivity();
+      } catch (err) {
+        prog.style.color = '#fca5a5';
+        prog.textContent = err.message;
+        toast(err.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btn-falco-test').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/ops/falco/test-alert', { method: 'POST' });
+        toast(res.message);
+        await loadFalco();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    document.getElementById('btn-falco-save-rules').addEventListener('click', async () => {
+      const yaml = document.getElementById('falco-rules-textarea').value;
+      try {
+        const res = await api('/api/ops/falco/rules', {
+          method: 'POST',
+          body: JSON.stringify({ yaml })
+        });
+        toast(res.message);
+        await loadFalco();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
     document.getElementById('btn-reload-drops').addEventListener('click', loadDrops);
     document.getElementById('btn-reload-ports').addEventListener('click', loadPorts);
     document.getElementById('btn-reload-health').addEventListener('click', loadHealthAndLogs);

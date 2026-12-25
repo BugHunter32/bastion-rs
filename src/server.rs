@@ -21,6 +21,7 @@ use crate::env_mode::{
     self, AllowLanUfwRequest, DeployLocalSiteRequest, InitLocalCaRequest, InstallDebRequest,
     IssueLocalCertRequest, SaveServerModeRequest,
 };
+use crate::falco::{self, InstallFalcoRequest, SaveFalcoRulesRequest};
 use crate::fim::{self, FimConfig};
 use crate::godaddy::{
     self, DeleteGoDaddyRecordRequest, GoDaddyCompleteSetupRequest, SaveGoDaddyTokenRequest,
@@ -37,7 +38,9 @@ use crate::pm2::{self, Pm2ActionRequest, Pm2UserRequest, StartPm2AppRequest};
 use crate::ports::{self, AddPortRuleRequest};
 use crate::proc_mgr::{self, SignalProcessRequest};
 use crate::rule;
+use crate::springboot::{self, SavePropsRequest};
 use crate::system;
+use crate::tetragon::{self, ApplyPresetPolicyRequest, SaveTracingPolicyRequest};
 use crate::transfer::{self, ReleaseStatus};
 use crate::users::{self, CreateUserRequest, UpdatePermissionsRequest, UserAccessGrantRequest};
 use crate::wireguard::{self, WgAddPeerRequest, WgBootstrapRequest, WgRemovePeerRequest, WgRestrictRequest};
@@ -409,6 +412,32 @@ pub async fn start_ui_server(
         .route("/api/ops/fim", get(api_ops_fim))
         .route("/api/ops/fim/rebaseline", post(api_ops_fim_rebaseline))
         .route("/api/ops/fim/config", post(api_ops_fim_save_config))
+        .route("/api/ops/falco", get(api_ops_falco))
+        .route("/api/ops/falco/install", post(api_ops_falco_install))
+        .route("/api/ops/falco/test-alert", post(api_ops_falco_test_alert))
+        .route("/api/ops/falco/rules", post(api_ops_falco_save_rules))
+        .route("/api/ops/falco/:action", post(api_ops_falco_control))
+        .route("/api/ops/tetragon", get(api_ops_tetragon))
+        .route("/api/ops/tetragon/install", post(api_ops_tetragon_install))
+        .route("/api/ops/tetragon/policies", post(api_ops_tetragon_save_policy))
+        .route("/api/ops/tetragon/presets", post(api_ops_tetragon_preset))
+        .route(
+            "/api/ops/tetragon/policies/:filename",
+            delete(api_ops_tetragon_delete_policy),
+        )
+        .route("/api/ops/tetragon/:action", post(api_ops_tetragon_control))
+        .route("/api/ops/springboot", get(api_ops_springboot_overview))
+        .route("/api/ops/springboot/inspect", post(api_ops_springboot_inspect))
+        .route("/api/ops/springboot/deploy", post(api_ops_springboot_deploy))
+        .route(
+            "/api/ops/springboot/:name/properties",
+            post(api_ops_springboot_save_props),
+        )
+        .route("/api/ops/springboot/:name/logs", get(api_ops_springboot_logs))
+        .route(
+            "/api/ops/springboot/:name/:action",
+            post(api_ops_springboot_control),
+        )
         .route("/api/ops/apps", get(api_ops_apps_list).post(api_ops_apps_save))
         .route("/api/ops/apps/wire-nginx", post(api_ops_apps_wire_nginx))
         .route("/api/ops/apps/:name/:action", post(api_ops_apps_control))
@@ -2414,6 +2443,467 @@ async fn api_ops_test_alert(State(state): State<SharedState>, headers: HeaderMap
             state.log("Alerts", "Test Webhook Sent", "Delivered successfully");
             Json(serde_json::json!({ "ok": true })).into_response()
         }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+// --- Falco eBPF Runtime Security API ---
+
+async fn api_ops_falco(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(falco::get_overview()).into_response()
+}
+
+async fn api_ops_falco_install(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<InstallFalcoRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing Falco requires running 'sudo bastion ui'.",
+        );
+    }
+    let driver = req.driver.clone();
+    let res = tokio::task::spawn_blocking(move || falco::install_falco(&driver)).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("Falco", "Installed", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_falco_control(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(action): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Controlling Falco requires running 'sudo bastion ui'.",
+        );
+    }
+    let act = action.clone();
+    let res = tokio::task::spawn_blocking(move || falco::control_falco(&act)).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("Falco", &action.to_uppercase(), msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_falco_test_alert(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Triggering a Falco test alert requires running 'sudo bastion ui'.",
+        );
+    }
+    let res = tokio::task::spawn_blocking(falco::trigger_test_alert).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("Falco", "Test Alert", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_falco_save_rules(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SaveFalcoRulesRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Editing Falco rules requires running 'sudo bastion ui'.",
+        );
+    }
+    match falco::save_local_rules(&req.yaml) {
+        Ok(msg) => {
+            state.log("Falco", "Saved Rules", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+// --- Tetragon eBPF Runtime Enforcement API ---
+
+async fn api_ops_tetragon(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(tetragon::get_overview()).into_response()
+}
+
+async fn api_ops_tetragon_install(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Installing Tetragon requires running 'sudo bastion ui'.",
+        );
+    }
+    let res = tokio::task::spawn_blocking(tetragon::install_tetragon).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("Tetragon", "Installed", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_tetragon_control(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(action): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Controlling Tetragon requires running 'sudo bastion ui'.",
+        );
+    }
+    let act = action.clone();
+    let res = tokio::task::spawn_blocking(move || tetragon::control_tetragon(&act)).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("Tetragon", &action.to_uppercase(), msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_tetragon_save_policy(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<SaveTracingPolicyRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Saving TracingPolicies requires running 'sudo bastion ui'.",
+        );
+    }
+    match tetragon::save_tracing_policy(&req) {
+        Ok(msg) => {
+            state.log("Tetragon", "Saved Policy", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_tetragon_delete_policy(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(filename): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Deleting TracingPolicies requires running 'sudo bastion ui'.",
+        );
+    }
+    match tetragon::delete_tracing_policy(&filename) {
+        Ok(msg) => {
+            state.log("Tetragon", "Deleted Policy", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_tetragon_preset(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    Json(req): Json<ApplyPresetPolicyRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Applying Tetragon presets requires running 'sudo bastion ui'.",
+        );
+    }
+    match tetragon::apply_preset_policy(&req.preset) {
+        Ok(msg) => {
+            state.log("Tetragon", "Applied Preset", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+// --- Spring Boot JAR + PM2 + Auto-JDK API ---
+
+async fn api_ops_springboot_overview(State(state): State<SharedState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    Json(springboot::list_overview()).into_response()
+}
+
+async fn api_ops_springboot_inspect(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    mut multipart: Multipart,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+
+    let mut jar_bytes: Option<Vec<u8>> = None;
+    let mut jar_filename = String::from("app.jar");
+    let mut pom_text: Option<String> = None;
+
+    while let Ok(Some(field)) = multipart.next_field().await {
+        let name = field.name().unwrap_or("").to_string();
+        let fname = field.file_name().map(|s| s.to_string());
+        let Ok(bytes) = field.bytes().await else {
+            continue;
+        };
+        if name == "jar" || fname.as_deref().map(|f| f.ends_with(".jar")).unwrap_or(false) {
+            if let Some(f) = fname {
+                jar_filename = f;
+            }
+            jar_bytes = Some(bytes.to_vec());
+        } else if name == "pom" || fname.as_deref().map(|f| f.ends_with(".xml")).unwrap_or(false) {
+            pom_text = Some(String::from_utf8_lossy(&bytes).to_string());
+        }
+    }
+
+    if let Some(bytes) = jar_bytes {
+        let tmp = format!("/tmp/bastion-inspect-{}.jar", Utc::now().timestamp_millis());
+        if let Err(e) = fs::write(&tmp, &bytes) {
+            return api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string());
+        }
+        let p = PathBuf::from(&tmp);
+        let inspection = springboot::inspect_jar_file(&p, &jar_filename, pom_text.as_deref());
+        let _ = fs::remove_file(&p);
+        return Json(inspection).into_response();
+    }
+
+    if let Some(pom) = pom_text {
+        let detected_jdk = springboot::parse_java_version_from_pom(&pom);
+        return Json(springboot::JarInspection {
+            detected_jdk,
+            jdk_source: if detected_jdk.is_some() {
+                "uploaded pom.xml".to_string()
+            } else {
+                "default (17)".to_string()
+            },
+            suggested_app_name: "springboot-app".to_string(),
+            bundled_properties: String::new(),
+        })
+        .into_response();
+    }
+
+    api_error(StatusCode::BAD_REQUEST, "Upload a .jar or pom.xml file to inspect.")
+}
+
+async fn api_ops_springboot_deploy(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    mut multipart: Multipart,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Deploying Spring Boot JARs requires running 'sudo bastion ui'.",
+        );
+    }
+
+    let mut app_name = String::new();
+    let mut jvm_opts = String::new();
+    let mut properties: Option<String> = None;
+    let mut jdk_override: Option<u32> = None;
+    let mut jar_bytes: Option<Vec<u8>> = None;
+    let mut jar_filename = String::from("app.jar");
+    let mut pom_text: Option<String> = None;
+
+    while let Ok(Some(field)) = multipart.next_field().await {
+        let name = field.name().unwrap_or("").to_string();
+        let fname = field.file_name().map(|s| s.to_string());
+        let Ok(bytes) = field.bytes().await else {
+            continue;
+        };
+        match name.as_str() {
+            "jar" => {
+                if let Some(f) = fname {
+                    jar_filename = f;
+                }
+                jar_bytes = Some(bytes.to_vec());
+            }
+            "pom" => {
+                pom_text = Some(String::from_utf8_lossy(&bytes).to_string());
+            }
+            "app_name" => {
+                app_name = String::from_utf8_lossy(&bytes).trim().to_string();
+            }
+            "jvm_opts" => {
+                jvm_opts = String::from_utf8_lossy(&bytes).trim().to_string();
+            }
+            "application_properties" => {
+                properties = Some(String::from_utf8_lossy(&bytes).to_string());
+            }
+            "jdk_version" => {
+                let raw = String::from_utf8_lossy(&bytes).trim().to_string();
+                if let Ok(v) = raw.parse::<u32>() {
+                    if v >= 8 {
+                        jdk_override = Some(v);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    let Some(jar_data) = jar_bytes else {
+        return api_error(StatusCode::BAD_REQUEST, "Please drag & drop a Spring Boot .jar file.");
+    };
+
+    if app_name.is_empty() {
+        app_name = Path::new(&jar_filename)
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .unwrap_or("springboot-app")
+            .to_lowercase();
+    }
+
+    let res = tokio::task::spawn_blocking(move || {
+        springboot::deploy_springboot_jar(
+            &app_name,
+            &jar_data,
+            &jar_filename,
+            pom_text.as_deref(),
+            properties.as_deref(),
+            &jvm_opts,
+            jdk_override,
+        )
+    })
+    .await;
+
+    match res {
+        Ok(Ok((meta, summary))) => {
+            state.log("Spring Boot", "Deployed", summary.clone());
+            (
+                StatusCode::CREATED,
+                Json(serde_json::json!({ "ok": true, "message": summary, "app": meta })),
+            )
+                .into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_springboot_save_props(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(name): AxumPath<String>,
+    Json(req): Json<SavePropsRequest>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Editing application.properties requires running 'sudo bastion ui'.",
+        );
+    }
+    match springboot::save_app_properties(&name, &req.properties, req.restart) {
+        Ok(msg) => {
+            state.log("Spring Boot", "Updated Properties", msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+    }
+}
+
+async fn api_ops_springboot_control(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath((name, action)): AxumPath<(String, String)>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    if !state.is_root {
+        return api_error(
+            StatusCode::FORBIDDEN,
+            "Controlling Spring Boot apps requires running 'sudo bastion ui'.",
+        );
+    }
+    let n = name.clone();
+    let act = action.clone();
+    let res = tokio::task::spawn_blocking(move || springboot::control_app(&n, &act)).await;
+    match res {
+        Ok(Ok(msg)) => {
+            state.log("Spring Boot", &action.to_uppercase(), msg.clone());
+            Json(serde_json::json!({ "ok": true, "message": msg })).into_response()
+        }
+        Ok(Err(e)) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
+        Err(e) => api_error(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+async fn api_ops_springboot_logs(
+    State(state): State<SharedState>,
+    headers: HeaderMap,
+    AxumPath(name): AxumPath<String>,
+) -> Response {
+    if let Err(resp) = check_auth(&headers, &state) {
+        return resp;
+    }
+    match springboot::get_app_logs(&name) {
+        Ok(logs) => Json(serde_json::json!({ "name": name, "logs": logs })).into_response(),
         Err(e) => api_error(StatusCode::BAD_REQUEST, e.to_string()),
     }
 }
