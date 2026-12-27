@@ -336,6 +336,13 @@
       header.topbar { padding: 10px 16px; }
     }
 
+    @media (max-width: 640px) {
+      .perm-matrix { grid-template-columns: 1fr; }
+      .ftp-grid { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
     /* Segmented Sub-tabs */
     .subtabs {
       display: flex;
@@ -373,7 +380,7 @@
     /* Dual-Pane FTP Layout */
     .ftp-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr));
       gap: 16px;
     }
     .ftp-pane {
@@ -709,11 +716,11 @@
           <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v6M15 9v6M9 15v6"/></svg><span>Ports &amp; Firewall</span></span>
         </button>
         <button data-tab="intrusion" id="tab-btn-intrusion">
-          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Intrusion &amp; Fail2Ban</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Intrusion &amp; Bans</span></span>
           <span class="nav-pill fail" id="nav-badge-bans" style="display:none;"></span>
         </button>
         <button data-tab="fim" id="tab-btn-fim">
-          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>File Integrity &amp; Alerts</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>File Integrity (FIM)</span></span>
           <span class="nav-pill fail" id="nav-badge-fim" style="display:none;"></span>
         </button>
         <button data-tab="falco" id="tab-btn-falco">
@@ -737,13 +744,13 @@
 
         <div class="nav-group-label">Web &amp; Deployments</div>
         <button data-tab="infra" id="tab-btn-infra">
-          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>DigitalOcean Domain Deployment Manager</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>DigitalOcean DNS</span></span>
         </button>
         <button data-tab="godaddy" id="tab-btn-godaddy">
-          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.66 0 3-4.03 3-9s-1.34-9-3-9m0 18c-1.66 0-3-4.03-3-9s1.34-9 3-9"/></svg><span>GoDaddy Deployment Manager</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.66 0 3-4.03 3-9s-1.34-9-3-9m0 18c-1.66 0-3-4.03-3-9s1.34-9 3-9"/></svg><span>GoDaddy DNS</span></span>
         </button>
         <button data-tab="local" id="tab-btn-local" style="display:none;">
-          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>Local LAN &amp; Offline SSL</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>Local LAN &amp; SSL</span></span>
         </button>
         <button data-tab="apps" id="tab-btn-apps">
           <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg><span>App Runner &amp; .env</span></span>
@@ -793,7 +800,7 @@
     <div class="app-shell-main">
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" class="btn btn-sm mobile-menu-btn" id="btn-mobile-menu" aria-label="Open navigation menu">☰ Menu</button>
+          <button type="button" class="btn btn-sm mobile-menu-btn" id="btn-mobile-menu" aria-label="Open navigation menu">Menu</button>
           <div>
             <div class="topbar-title" id="page-title">Audit &amp; Harden</div>
             <div class="host-meta" id="host-meta">Connecting...</div>
@@ -803,21 +810,21 @@
           <span id="last-synced" class="mono" style="font-size:0.75rem;color:var(--muted);"></span>
           <span id="env-conn-badge"></span>
           <select id="server-mode-select" aria-label="Server Environment Mode" style="width:auto;padding:4px 8px;font-size:0.78rem;font-weight:600;">
-            <option value="auto">🔄 Mode: Auto</option>
-            <option value="cloud">☁️ Cloud Server</option>
-            <option value="local">🏢 Local / Offline</option>
+            <option value="auto">Mode: Auto</option>
+            <option value="cloud">Cloud Server</option>
+            <option value="local">Local / Offline</option>
           </select>
           <span id="root-badge"></span>
           <button type="button" class="btn btn-sm" id="btn-cmd-palette" title="Quick Jump (Ctrl+K / Cmd+K)">⌘K Jump</button>
-          <button type="button" class="btn btn-sm" id="btn-theme-toggle" aria-label="Toggle color theme">☀️ Light</button>
+          <button type="button" class="btn btn-sm" id="btn-theme-toggle" aria-label="Toggle color theme">Light</button>
           <button type="button" class="btn btn-sm" id="btn-refresh-all">Refresh</button>
           <button type="button" class="btn btn-sm btn-danger" id="btn-logout">Lock</button>
         </div>
       </header>
 
       <main>
-      <div id="offline-guard-banner" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;border:1px solid var(--amber, #d97706);background:rgba(217,119,6,0.1);font-size:0.84rem;">
-        <strong>📴 Air-Gapped / Offline Mode Active:</strong> Outbound internet is unavailable or disabled. Cloud DNS APIs, public Let's Encrypt, and online <code class="mono">apt-get</code> installs are bypassed — use <strong>🏢 Local LAN &amp; Offline SSL</strong> (built-in Root CA + local <code class="mono">.deb</code> installer).
+      <div id="offline-guard-banner" style="display:none;margin-bottom:14px;padding:10px 14px;border-radius:8px;border:1px solid var(--amber);background:var(--badge-warn-bg);font-size:0.84rem;">
+        <strong>Air-Gapped / Offline Mode Active:</strong> Outbound internet is unavailable or disabled. Cloud DNS APIs, public Let's Encrypt, and online <code class="mono">apt-get</code> installs are bypassed — use <strong>Local LAN &amp; Offline SSL</strong> (built-in Root CA + local <code class="mono">.deb</code> installer).
       </div>
       <!-- TAB 1: AUDIT -->
       <section class="panel active" id="panel-audit">
@@ -832,12 +839,12 @@
         <div class="card" id="env-analyzer-card">
           <div class="card-header">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <h2>🧭 Server Environment Analyzer (Cloud vs. Local / Offline)</h2>
+              <h2>Server Environment Analyzer (Cloud vs. Local / Offline)</h2>
               <div id="env-analyzer-badges" class="btn-row"></div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-sm" id="btn-env-switch-cloud">☁️ Cloud Mode</button>
-              <button type="button" class="btn btn-sm" id="btn-env-switch-local">🏢 Local / Offline Mode</button>
+              <button type="button" class="btn btn-sm" id="btn-env-switch-cloud">Cloud Mode</button>
+              <button type="button" class="btn btn-sm" id="btn-env-switch-local">Local / Offline Mode</button>
               <button type="button" class="btn btn-sm" id="btn-env-refresh">Re-Analyze</button>
             </div>
           </div>
@@ -848,10 +855,10 @@
             </table>
           </div>
           <details id="env-matrix-details">
-            <summary style="cursor:pointer;font-size:0.84rem;color:var(--accent);font-weight:600;padding:4px 0;">📊 Compare Cloud Server vs. Local / Offline Server Options</summary>
+            <summary style="cursor:pointer;font-size:0.84rem;color:var(--accent);font-weight:600;padding:4px 0;">Compare Cloud Server vs. Local / Offline Server Options</summary>
             <div class="table-wrap" style="margin-top:8px;">
               <table>
-                <thead><tr><th>Category</th><th>☁️ Cloud / Public VPS Mode</th><th>🏢 Local / On-Prem / Offline Mode</th></tr></thead>
+                <thead><tr><th>Category</th><th>Cloud / Public VPS Mode</th><th>Local / On-Prem / Offline Mode</th></tr></thead>
                 <tbody id="env-matrix-tbody"></tbody>
               </table>
             </div>
@@ -862,7 +869,7 @@
           <div class="card-header">
             <h2>Security Hardening Audit</h2>
             <div class="btn-row">
-              <button class="btn" id="btn-export-report-html">📄 Report (PDF/HTML)</button>
+              <button class="btn" id="btn-export-report-html">Report (PDF/HTML)</button>
               <button class="btn" id="btn-export-report-csv">CSV</button>
               <button class="btn" id="btn-export-report-json">JSON</button>
               <button class="btn" id="btn-run-audit">Re-Run Audit</button>
@@ -1270,7 +1277,7 @@
               <div id="intrusion-status-badges" class="btn-row"></div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-f2b-install" style="display:none;">⚡ One-Click Install Fail2Ban</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-f2b-install" style="display:none;">One-Click Install Fail2Ban</button>
               <button type="button" class="btn btn-primary btn-sm" id="btn-f2b-start" style="display:none;">▶ Start Fail2Ban Daemon</button>
             </div>
           </div>
@@ -1285,8 +1292,8 @@
             </div>
             <div class="btn-row" style="margin-bottom:12px;">
               <input id="intrusion-ip-input" type="text" placeholder="IP or CIDR (e.g. 203.0.113.45)" style="flex:1;min-width:170px;" />
-              <button type="button" class="btn btn-danger btn-sm" id="btn-intrusion-ban">🚫 Ban IP</button>
-              <button type="button" class="btn btn-sm" id="btn-intrusion-unban">🔓 Unban IP</button>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-intrusion-ban">Ban IP</button>
+              <button type="button" class="btn btn-sm" id="btn-intrusion-unban">Unban IP</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -1305,7 +1312,7 @@
             <div class="btn-row" style="margin-bottom:12px;">
               <input id="intrusion-wl-ip" type="text" placeholder="Trusted IP / CIDR" style="flex:1;min-width:140px;" />
               <input id="intrusion-wl-note" type="text" placeholder="Note (e.g. Office / Ahmed VPN)" style="flex:1;min-width:140px;" />
-              <button type="button" class="btn btn-primary btn-sm" id="btn-intrusion-wl-add">🛡️ Whitelist IP</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-intrusion-wl-add">Whitelist IP</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -1372,7 +1379,7 @@
             <p>Continuously hashes <code class="mono">sshd_config</code>, <code class="mono">sudoers*</code>, <code class="mono">authorized_keys</code>, and custom paths in pure Rust (SHA-256) and sends instant Slack/Discord/Telegram alerts on tampering or new SSH logins.</p>
           </div>
           <div class="btn-row">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-fim-rebaseline">✓ Accept / Re-Baseline</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-fim-rebaseline">Accept / Re-Baseline</button>
             <button type="button" class="btn btn-sm" id="btn-reload-fim">Scan Now</button>
           </div>
         </div>
@@ -1405,7 +1412,7 @@
             </div>
           </div>
           <div class="btn-row" style="margin-top:12px;">
-            <button type="button" class="btn btn-primary btn-sm" id="btn-fim-save-cfg">💾 Save FIM &amp; SSH Alert Config</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-fim-save-cfg">Save FIM &amp; SSH Alert Config</button>
           </div>
         </div>
 
@@ -1453,7 +1460,7 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>🦅 Falco eBPF Runtime Security</h2>
+            <h2>Falco eBPF Runtime Security</h2>
             <div class="btn-row">
               <span id="falco-status-badge"></span>
               <button class="btn btn-sm" id="btn-reload-falco">Refresh</button>
@@ -1470,7 +1477,7 @@
                 <option value="ebpf">Legacy eBPF probe</option>
                 <option value="kmod">Kernel module (kmod)</option>
               </select>
-              <button class="btn btn-primary" id="btn-falco-install">🦅 One-Click Install &amp; Start Falco</button>
+              <button class="btn btn-primary" id="btn-falco-install">One-Click Install &amp; Start Falco</button>
             </div>
             <div id="falco-install-progress" style="margin-top:10px;font-size:0.84rem;color:var(--accent);display:none;"></div>
           </div>
@@ -1479,7 +1486,7 @@
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
               <div style="font-size:0.86rem;color:var(--muted);" id="falco-version-meta"></div>
               <div class="btn-row">
-                <button class="btn btn-sm btn-primary" id="btn-falco-test">⚡ Trigger Test Alert</button>
+                <button class="btn btn-sm btn-primary" id="btn-falco-test">Trigger Test Alert</button>
                 <button class="btn btn-sm" id="btn-falco-start">Start</button>
                 <button class="btn btn-sm" id="btn-falco-restart">Restart</button>
                 <button class="btn btn-sm btn-danger" id="btn-falco-stop">Stop</button>
@@ -1522,7 +1529,7 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>🐝 Cilium Tetragon eBPF Runtime Security</h2>
+            <h2>Cilium Tetragon eBPF Runtime Security</h2>
             <div class="btn-row">
               <span id="tetragon-status-badge"></span>
               <button class="btn btn-sm" id="btn-reload-tetragon">Refresh</button>
@@ -1533,7 +1540,7 @@
             <p style="margin:0 0 12px;color:var(--muted);font-size:0.88rem;">
               Install <strong>Cilium Tetragon</strong> in one click from official GitHub releases. Tetragon hooks directly into the Linux kernel via eBPF CO-RE to observe and enforce <code>TracingPolicy</code> rules (syscall auditing &amp; inline process blocking).
             </p>
-            <button class="btn btn-primary" id="btn-tetragon-install">🐝 One-Click Install &amp; Start Tetragon</button>
+            <button class="btn btn-primary" id="btn-tetragon-install">One-Click Install &amp; Start Tetragon</button>
             <div id="tetragon-install-progress" style="margin-top:10px;font-size:0.84rem;color:var(--accent);display:none;"></div>
           </div>
 
@@ -1597,7 +1604,7 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>☕ One-Click Spring Boot JAR Deployment (PM2 + Auto-JDK)</h2>
+            <h2>One-Click Spring Boot JAR Deployment (PM2 + Auto-JDK)</h2>
             <button class="btn btn-sm" id="btn-reload-springboot">Refresh</button>
           </div>
           <p style="margin:0 0 12px;color:var(--muted);font-size:0.86rem;">
@@ -1605,7 +1612,7 @@
           </p>
 
           <div class="drop-area" id="sb-jar-drop">
-            <div style="font-size:1.25rem;margin-bottom:4px;">📦</div>
+            <div style="font-size:1.25rem;margin-bottom:4px;"></div>
             <strong id="sb-jar-label">Drag &amp; drop your Spring Boot .jar here (or click to browse)</strong>
             <div id="sb-jdk-detected" style="margin-top:6px;font-size:0.82rem;color:var(--accent);"></div>
             <input type="file" id="sb-jar-input" accept=".jar" style="display:none;" />
@@ -1642,7 +1649,7 @@
           </div>
 
           <div class="btn-row">
-            <button class="btn btn-primary" id="btn-sb-deploy">🚀 One-Click Deploy JAR with PM2</button>
+            <button class="btn btn-primary" id="btn-sb-deploy">One-Click Deploy JAR with PM2</button>
             <span id="sb-deploy-status" style="font-size:0.84rem;color:var(--accent);"></span>
           </div>
         </div>
@@ -1674,12 +1681,12 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>🤖 Local AI Engine Power &amp; Setup (Ollama)</h2>
+            <h2>Local AI Engine Power &amp; Setup (Ollama)</h2>
             <div class="btn-row">
               <span id="ai-status-badge"></span>
               <button class="btn btn-sm" id="btn-reload-ai">Refresh</button>
               <button class="btn btn-primary btn-sm" id="btn-ai-install" style="display:none;">⬇ One-Click Install Ollama</button>
-              <button class="btn btn-primary btn-sm" id="btn-ai-start" style="display:none;">⚡ Turn ON AI</button>
+              <button class="btn btn-primary btn-sm" id="btn-ai-start" style="display:none;">Turn ON AI</button>
               <button class="btn btn-danger btn-sm" id="btn-ai-stop" style="display:none;">⏻ Shut Down AI (Save RAM)</button>
             </div>
           </div>
@@ -1691,7 +1698,7 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>💬 Bastion AI Chat</h2>
+            <h2>Bastion AI Chat</h2>
             <div class="btn-row">
               <select id="ai-chat-model" style="width:auto;min-width:190px;"></select>
               <label class="checkbox-row" style="margin:0;"><input type="checkbox" id="ai-server-ctx" checked /> Server Context</label>
@@ -1709,7 +1716,7 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>📦 Recommended Local Models (Auto-Sized for Your Host RAM)</h2>
+            <h2>Recommended Local Models (Auto-Sized for Your Host RAM)</h2>
           </div>
           <div class="table-wrap">
             <table>
@@ -1747,7 +1754,7 @@
               <div id="vpn-status-badges" class="btn-row"></div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-vpn-bootstrap">⚡ One-Click Install &amp; Bootstrap WireGuard</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-vpn-bootstrap">One-Click Install &amp; Bootstrap WireGuard</button>
             </div>
           </div>
           <div class="form-grid" style="margin-top:12px;">
@@ -1798,7 +1805,7 @@
               <label class="checkbox-row"><input type="checkbox" id="vpn-restrict-ssh" /> Restrict SSH (port 22) to WireGuard <code class="mono">wg0</code> peers only</label>
               <label class="checkbox-row"><input type="checkbox" id="vpn-restrict-bastion" /> Restrict Bastion Web Console port to WireGuard <code class="mono">wg0</code> peers only</label>
             </div>
-            <button type="button" class="btn btn-danger btn-sm" id="btn-vpn-restrict">🔒 Apply Admin Port Lockdown</button>
+            <button type="button" class="btn btn-danger btn-sm" id="btn-vpn-restrict">Apply Admin Port Lockdown</button>
           </div>
         </div>
 
@@ -1821,7 +1828,7 @@
           <!-- LEFT: LOCAL COMPUTER -->
           <div class="ftp-pane">
             <div class="card-header">
-              <h2>💻 Local System (Your Computer)</h2>
+              <h2>Local System (Your Computer)</h2>
               <div class="btn-row">
                 <button class="btn btn-sm" id="btn-ftp-pick-files">+ Files</button>
                 <button class="btn btn-sm" id="btn-ftp-pick-folder">+ Folder</button>
@@ -1851,10 +1858,10 @@
           <!-- RIGHT: REMOTE SERVER -->
           <div class="ftp-pane">
             <div class="card-header">
-              <h2>🖥️ Remote Server</h2>
+              <h2>Remote Server</h2>
               <div class="btn-row">
                 <button class="btn btn-sm" id="btn-ftp-mkdir">+ New Folder</button>
-                <button class="btn btn-sm" id="btn-ftp-share-dir">🔗 Share Release Link</button>
+                <button class="btn btn-sm" id="btn-ftp-share-dir">Share Release Link</button>
               </div>
             </div>
             <div class="btn-row" style="margin-bottom:10px;">
@@ -1907,7 +1914,7 @@
               <input id="drop-base-url" type="text" placeholder="Defaults to current browser origin" />
             </div>
           </div>
-          <button class="btn btn-primary" id="btn-create-drop">🔗 Generate Shareable Release Link</button>
+          <button class="btn btn-primary" id="btn-create-drop">Generate Shareable Release Link</button>
         </div>
 
         <div class="card">
@@ -1985,7 +1992,7 @@
             <label for="app-env">Environment Secrets (<code class="mono">.env</code> saved with <code class="mono">chmod 600</code> at <code class="mono">/etc/bastion/apps/&lt;name&gt;.env</code>)</label>
             <textarea id="app-env" rows="4" class="mono" placeholder="PORT=3000&#10;NODE_ENV=production&#10;DATABASE_URL=postgresql://..."></textarea>
           </div>
-          <button type="button" class="btn btn-primary" id="btn-app-save">🚀 Save .env &amp; Start Systemd Service</button>
+          <button type="button" class="btn btn-primary" id="btn-app-save">Save .env &amp; Start Systemd Service</button>
         </div>
 
         <div class="card">
@@ -2026,10 +2033,10 @@
               <div id="pm2-status-badges" class="btn-row"></div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-pm2-install">⚡ One-Click Install Node.js &amp; PM2</button>
-              <button type="button" class="btn btn-sm" id="btn-pm2-startup" style="display:none;">⚡ Enable Boot Startup</button>
-              <button type="button" class="btn btn-sm" id="btn-pm2-save" style="display:none;">💾 Save List</button>
-              <button type="button" class="btn btn-sm" id="btn-pm2-flush" style="display:none;">🧹 Flush Logs</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-pm2-install">One-Click Install Node.js &amp; PM2</button>
+              <button type="button" class="btn btn-sm" id="btn-pm2-startup" style="display:none;">Enable Boot Startup</button>
+              <button type="button" class="btn btn-sm" id="btn-pm2-save" style="display:none;">Save List</button>
+              <button type="button" class="btn btn-sm" id="btn-pm2-flush" style="display:none;">Flush Logs</button>
             </div>
           </div>
         </div>
@@ -2072,7 +2079,7 @@
             <label for="pm2-env">Environment Variables (<code class="mono">KEY=VALUE</code>, one per line)</label>
             <textarea id="pm2-env" rows="3" class="mono" placeholder="NODE_ENV=production&#10;PORT=3000"></textarea>
           </div>
-          <button type="button" class="btn btn-primary" id="btn-pm2-start">🚀 Start Process &amp; Save</button>
+          <button type="button" class="btn btn-primary" id="btn-pm2-start">Start Process &amp; Save</button>
         </div>
 
         <div class="card">
@@ -2215,7 +2222,7 @@
               <div id="docker-status-badges" class="btn-row"></div>
             </div>
             <div class="btn-row">
-              <button class="btn btn-primary btn-sm" id="btn-docker-install" style="display:none;">⚡ One-Click Install Docker</button>
+              <button class="btn btn-primary btn-sm" id="btn-docker-install" style="display:none;">One-Click Install Docker</button>
               <button class="btn btn-primary btn-sm" id="btn-docker-start" style="display:none;">▶ Start Docker Daemon</button>
               <button class="btn btn-sm" id="btn-reload-docker">Refresh</button>
             </div>
@@ -2226,7 +2233,7 @@
           <div style="display:flex;flex-direction:column;gap:8px;">
             <h2 id="docker-not-ready-title" style="margin:0;">Docker Is Not Installed</h2>
             <p id="docker-not-ready-desc" style="margin:0;color:var(--muted);font-size:0.9rem;">
-              Click <strong>⚡ One-Click Install Docker</strong> above to install Docker Engine (<span class="mono">docker.io</span> + Compose v2) and start the systemd service automatically.
+              Click <strong>One-Click Install Docker</strong> above to install Docker Engine (<span class="mono">docker.io</span> + Compose v2) and start the systemd service automatically.
             </p>
           </div>
         </div>
@@ -2270,7 +2277,7 @@
               </div>
             </div>
             <div class="btn-row" style="margin-top:12px;">
-              <button class="btn btn-primary" id="btn-docker-run">🚀 Run Container</button>
+              <button class="btn btn-primary" id="btn-docker-run">Run Container</button>
             </div>
           </div>
 
@@ -2352,18 +2359,18 @@
               <label for="db-prov-pass" style="display:block;font-size:0.78rem;color:var(--muted);margin-bottom:5px;">Password (8-128 printable ASCII chars)</label>
               <div class="btn-row" style="flex-wrap:nowrap;">
                 <input id="db-prov-pass" type="text" placeholder="Click Generate or enter strong password" style="flex:1;" />
-                <button type="button" class="btn btn-sm" id="btn-db-gen-pass">🎲 Generate</button>
+                <button type="button" class="btn btn-sm" id="btn-db-gen-pass">Generate</button>
               </div>
             </div>
           </div>
           <div class="btn-row" style="margin-top:12px;">
-            <button type="button" class="btn btn-primary" id="btn-db-provision">✨ Create DB &amp; User</button>
+            <button type="button" class="btn btn-primary" id="btn-db-provision">Create DB &amp; User</button>
           </div>
-          <div id="db-prov-result" style="display:none;margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2, rgba(255,255,255,0.03));">
+          <div id="db-prov-result" style="display:none;margin-top:14px;padding:12px 14px;border:1px solid var(--border);border-radius:8px;background:var(--surface-2);">
             <div id="db-prov-summary" style="font-size:0.86rem;font-weight:600;margin-bottom:6px;color:var(--ok);"></div>
             <div class="btn-row" style="align-items:center;">
               <code id="db-prov-url" class="mono" style="flex:1;word-break:break-all;font-size:0.82rem;padding:6px 8px;border:1px solid var(--border);border-radius:6px;"></code>
-              <button type="button" class="btn btn-sm" id="btn-db-copy-url">📋 Copy URL</button>
+              <button type="button" class="btn btn-sm" id="btn-db-copy-url">Copy URL</button>
             </div>
           </div>
         </div>
@@ -2386,7 +2393,7 @@
               <input id="db-sched-keep" type="number" min="1" max="365" value="7" style="width:110px;" />
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-db-sched-save">💾 Save Schedule</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-db-sched-save">Save Schedule</button>
               <button type="button" class="btn btn-sm" id="btn-db-sched-run-now">▶ Run All &amp; Prune Old Now</button>
             </div>
           </div>
@@ -2454,7 +2461,7 @@
               <div id="nginx-status-badges" class="btn-row"></div>
             </div>
             <div class="btn-row">
-              <button class="btn btn-primary btn-sm" id="btn-nginx-install" style="display:none;">⚡ One-Click Install Nginx &amp; Certbot</button>
+              <button class="btn btn-primary btn-sm" id="btn-nginx-install" style="display:none;">One-Click Install Nginx &amp; Certbot</button>
               <button class="btn btn-sm" id="btn-nginx-reload" style="display:none;">Test &amp; Reload</button>
               <button class="btn btn-sm" id="btn-nginx-renew" style="display:none;">Renew All SSL</button>
               <button class="btn btn-sm" id="btn-reload-infra">Refresh Infra</button>
@@ -2560,7 +2567,7 @@
                   <label class="checkbox-row"><input type="checkbox" id="ng-enable-ssl" checked /> One-Click Free SSL (Let's Encrypt HTTPS + Auto-Redirect)</label>
                   <label class="checkbox-row" style="margin-top:6px;"><input type="checkbox" id="ng-overwrite" /> Overwrite existing non-Bastion config if present</label>
                 </div>
-                <button class="btn btn-primary" id="btn-ng-deploy">🚀 Deploy Domain, dist &amp; SSL</button>
+                <button class="btn btn-primary" id="btn-ng-deploy">Deploy Domain, dist &amp; SSL</button>
               </div>
             </div>
           </div>
@@ -2571,7 +2578,7 @@
           <div class="card" id="zero-token-wildcard-panel">
             <div class="card-header">
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <h2>🛡️ Zero-Token Self-Hosted Wildcard SSL (NS Delegation — Recommended)</h2>
+                <h2>Zero-Token Self-Hosted Wildcard SSL (NS Delegation — Recommended)</h2>
                 <span id="zt-status-badge"></span>
               </div>
               <span class="badge badge-pass">Zero API Tokens on Server</span>
@@ -2579,7 +2586,7 @@
             <p style="margin:0 0 12px;color:var(--muted);font-size:0.84rem;">
               Keep your domain and nameservers 100% on DigitalOcean. Delegate only <code class="mono">_acme-challenge.&lt;domain&gt;</code> once in DigitalOcean DNS so Bastion issues &amp; auto-renews dual-SAN wildcard certificates locally on port 53 with <strong>zero DigitalOcean API tokens</strong> stored on this machine.
             </p>
-            <div id="zt-token-warning" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--amber, #d97706);background:rgba(217,119,6,0.08);font-size:0.83rem;"></div>
+            <div id="zt-token-warning" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--amber);background:var(--badge-warn-bg);font-size:0.83rem;"></div>
             <div class="form-grid">
               <div>
                 <label for="zt-base-domain">Base Domain (covers <code class="mono">domain</code> + <code class="mono">*.domain</code>)</label>
@@ -2599,8 +2606,8 @@
             </div>
             <div class="btn-row">
               <button type="button" class="btn btn-primary" id="btn-zt-prepare">1. Enable Port-53 Responder &amp; Show One-Time DNS Records</button>
-              <button type="button" class="btn btn-sm" id="btn-zt-verify">2. ✓ Verify NS Delegation Live</button>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-zt-issue">3. 🚀 Issue Zero-Token Wildcard SSL + Nginx Routing</button>
+              <button type="button" class="btn btn-sm" id="btn-zt-verify">2. Verify NS Delegation Live</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-zt-issue">3. Issue Zero-Token Wildcard SSL + Nginx Routing</button>
             </div>
             <div id="zt-records-box" style="margin-top:14px;display:none;"></div>
             <div id="zt-verify-box" style="margin-top:14px;display:none;"></div>
@@ -2608,7 +2615,7 @@
 
           <div class="card" id="wildcard-dns-panel">
             <div class="card-header">
-              <h2>🔑 Alternative: Wildcard DNS &amp; SSL via DigitalOcean API Token</h2>
+              <h2>Alternative: Wildcard DNS &amp; SSL via DigitalOcean API Token</h2>
               <span class="badge badge-info">Non-destructive · Keeps existing site live</span>
             </div>
             <p style="margin:0 0 14px;color:var(--muted);font-size:0.84rem;">
@@ -2642,12 +2649,12 @@
               </div>
             </div>
             <div class="btn-row" style="margin-top:4px;">
-              <button class="btn btn-primary" id="btn-wc-full-setup">🚀 One-Click Wildcard DNS + SSL + Nginx Routing</button>
+              <button class="btn btn-primary" id="btn-wc-full-setup">One-Click Wildcard DNS + SSL + Nginx Routing</button>
               <button class="btn btn-sm" id="btn-wc-save-token">Save DO Token &amp; Plugin</button>
               <button class="btn btn-sm btn-danger" id="btn-wc-delete-token" style="display:none;">Wipe Saved DO Token</button>
               <button class="btn btn-sm" id="btn-wc-sync-dns">Sync A + *.wildcard DNS &amp; Dedupe</button>
               <button class="btn btn-sm" id="btn-wc-inspect-dns">Inspect DO DNS Records</button>
-              <button class="btn btn-sm" id="btn-wc-verify">✓ Verify DNS, SANs &amp; HTTPS</button>
+              <button class="btn btn-sm" id="btn-wc-verify">Verify DNS, SANs &amp; HTTPS</button>
               <button class="btn btn-sm" id="btn-wc-dry-run">Test Auto-Renewal (--dry-run)</button>
             </div>
             <div id="wc-dns-records-box" style="margin-top:14px;display:none;"></div>
@@ -2725,7 +2732,7 @@
               <div id="gd-status-badges" class="btn-row"></div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-gd-nginx-install" style="display:none;">⚡ One-Click Install Nginx &amp; Certbot</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-gd-nginx-install" style="display:none;">One-Click Install Nginx &amp; Certbot</button>
               <button type="button" class="btn btn-sm" id="btn-gd-nginx-reload" style="display:none;">Test &amp; Reload</button>
               <button type="button" class="btn btn-sm" id="btn-gd-nginx-renew" style="display:none;">Renew All SSL</button>
               <button type="button" class="btn btn-sm" id="btn-gd-refresh">Refresh GoDaddy</button>
@@ -2827,7 +2834,7 @@
                   <label class="checkbox-row" style="margin-top:6px;"><input type="checkbox" id="gd-deploy-enable-ssl" checked /> One-Click Free SSL (Let's Encrypt HTTPS + Auto-Redirect)</label>
                   <label class="checkbox-row" style="margin-top:6px;"><input type="checkbox" id="gd-deploy-overwrite" /> Overwrite existing non-Bastion config if present</label>
                 </div>
-                <button type="button" class="btn btn-primary" id="btn-gd-deploy-site">🚀 Deploy GoDaddy Domain, dist &amp; SSL</button>
+                <button type="button" class="btn btn-primary" id="btn-gd-deploy-site">Deploy GoDaddy Domain, dist &amp; SSL</button>
               </div>
             </div>
           </div>
@@ -2838,7 +2845,7 @@
           <div class="card" id="gd-zero-token-panel">
             <div class="card-header">
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <h2>🛡️ Zero-Token Self-Hosted Wildcard SSL (GoDaddy NS Delegation — Recommended)</h2>
+                <h2>Zero-Token Self-Hosted Wildcard SSL (GoDaddy NS Delegation — Recommended)</h2>
                 <span id="gd-zt-status-badge"></span>
               </div>
               <span class="badge badge-pass">Zero API Tokens on Server</span>
@@ -2846,7 +2853,7 @@
             <p style="margin:0 0 12px;color:var(--muted);font-size:0.84rem;">
               Keep your domain and nameservers 100% on GoDaddy. Delegate only <code class="mono">_acme-challenge.&lt;domain&gt;</code> once in GoDaddy DNS so Bastion issues &amp; auto-renews dual-SAN wildcard certificates locally on port 53 with <strong>zero GoDaddy API tokens</strong> stored on this machine.
             </p>
-            <div id="gd-zt-token-warning" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--amber, #d97706);background:rgba(217,119,6,0.08);font-size:0.83rem;"></div>
+            <div id="gd-zt-token-warning" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--amber);background:var(--badge-warn-bg);font-size:0.83rem;"></div>
             <div class="form-grid">
               <div>
                 <label for="gd-zt-domain">Base Domain (covers <code class="mono">domain</code> + <code class="mono">*.domain</code>)</label>
@@ -2866,9 +2873,9 @@
             </div>
             <div class="btn-row">
               <button type="button" class="btn btn-primary" id="btn-gd-zt-prepare">1. Enable Port-53 Responder &amp; Show GoDaddy DNS Records</button>
-              <button type="button" class="btn btn-sm" id="btn-gd-zt-verify">2. ✓ Verify GoDaddy NS Delegation Live</button>
-              <button type="button" class="btn btn-primary btn-sm" id="btn-gd-zt-issue">3. 🚀 Issue Zero-Token Wildcard SSL + Nginx Routing</button>
-              <button type="button" class="btn btn-sm" id="btn-gd-zt-auto">⚡ Auto-Delegate via GoDaddy Token &amp; Issue</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-zt-verify">2. Verify GoDaddy NS Delegation Live</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-gd-zt-issue">3. Issue Zero-Token Wildcard SSL + Nginx Routing</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-zt-auto">Auto-Delegate via GoDaddy Token &amp; Issue</button>
             </div>
             <div id="gd-zt-records-box" style="margin-top:14px;display:none;"></div>
             <div id="gd-zt-verify-box" style="margin-top:14px;display:none;"></div>
@@ -2876,13 +2883,13 @@
 
           <div class="card" id="gd-complete-setup-card">
             <div class="card-header">
-              <h2>🔑 Alternative: Wildcard DNS &amp; SSL via GoDaddy API Token</h2>
+              <h2>Alternative: Wildcard DNS &amp; SSL via GoDaddy API Token</h2>
               <span class="badge badge-info">Non-destructive · Full DNS + Nginx + SSL</span>
             </div>
             <p style="margin:0 0 14px;color:var(--muted);font-size:0.84rem;">
               Automates GoDaddy <code class="mono">A</code> + <code class="mono">*.wildcard</code> DNS sync &amp; <code class="mono">CNAME</code> cleanup, issues a dual-SAN wildcard certificate via built-in GoDaddy DNS-01 hooks (or Zero-Token delegation), configures Nginx (<code class="mono">Auto</code>, <code class="mono">dist/</code>, or reverse proxy), and verifies end-to-end. Saved tokens live <code class="mono">0600</code> at <code class="mono">/etc/letsencrypt/secrets/godaddy.ini</code> and can be wiped anytime.
             </p>
-            <div id="gd-api-error-banner" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--danger-fg);background:rgba(239,68,68,0.08);font-size:0.83rem;color:var(--danger-fg);"></div>
+            <div id="gd-api-error-banner" style="display:none;margin-bottom:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--danger-fg);background:var(--danger-bg);font-size:0.83rem;color:var(--danger-fg);"></div>
 
             <div class="form-grid">
               <div>
@@ -2960,12 +2967,12 @@
             </div>
 
             <div class="btn-row" style="margin-top:4px;">
-              <button type="button" class="btn btn-primary" id="btn-gd-complete-setup">🚀 One-Click Wildcard DNS + SSL + Nginx Routing</button>
+              <button type="button" class="btn btn-primary" id="btn-gd-complete-setup">One-Click Wildcard DNS + SSL + Nginx Routing</button>
               <button type="button" class="btn btn-sm" id="btn-gd-save-token">Save &amp; Verify GoDaddy Token</button>
-              <button type="button" class="btn btn-sm btn-danger" id="btn-gd-wipe-token" disabled>🗑️ Wipe Saved GoDaddy Token</button>
+              <button type="button" class="btn btn-sm btn-danger" id="btn-gd-wipe-token" disabled>Wipe Saved GoDaddy Token</button>
               <button type="button" class="btn btn-sm" id="btn-gd-sync-dns">Sync A + *.wildcard DNS</button>
               <button type="button" class="btn btn-sm" id="btn-gd-inspect-top">Inspect GoDaddy DNS Records</button>
-              <button type="button" class="btn btn-sm" id="btn-gd-verify">✓ Verify DNS, SANs &amp; HTTPS</button>
+              <button type="button" class="btn btn-sm" id="btn-gd-verify">Verify DNS, SANs &amp; HTTPS</button>
               <button type="button" class="btn btn-sm" id="btn-gd-dry-run">Test Auto-Renewal (--dry-run)</button>
             </div>
 
@@ -2978,7 +2985,7 @@
           <div class="card">
             <div class="card-header">
               <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <h2>🌍 GoDaddy Account Domains</h2>
+                <h2>GoDaddy Account Domains</h2>
                 <span class="badge badge-info" id="gd-domains-count-badge">0 domain(s)</span>
               </div>
               <button type="button" class="btn btn-sm" id="btn-gd-refresh-domains">Refresh Domains</button>
@@ -2993,7 +3000,7 @@
 
           <div class="card" id="gd-dns-manager-card">
             <div class="card-header">
-              <h2>📋 GoDaddy DNS Zone Record Manager</h2>
+              <h2>GoDaddy DNS Zone Record Manager</h2>
             </div>
             <div class="form-grid" style="grid-template-columns:2fr 1fr auto;align-items:end;">
               <div>
@@ -3042,7 +3049,7 @@
             </div>
 
             <div id="gd-records-box" style="margin-top:12px;">
-              <div style="font-size:0.82rem;color:var(--muted);">Save your GoDaddy token on the <strong>Wildcard DNS &amp; SSL</strong> tab and click <strong>Inspect DNS Records</strong> (or <strong>🔍 DNS Records</strong> next to any domain above).</div>
+              <div style="font-size:0.82rem;color:var(--muted);">Save your GoDaddy token on the <strong>Wildcard DNS &amp; SSL</strong> tab and click <strong>Inspect DNS Records</strong> (or <strong>DNS Records</strong> next to any domain above).</div>
             </div>
           </div>
         </div>
@@ -3063,7 +3070,7 @@
         <div class="card">
           <div class="card-header">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <h2>🏢 Local Server &amp; Air-Gap Controls</h2>
+              <h2>Local Server &amp; Air-Gap Controls</h2>
               <div id="local-env-badges" class="btn-row"></div>
             </div>
             <div class="btn-row">
@@ -3081,7 +3088,7 @@
               <input id="local-ufw-port" type="text" placeholder="e.g. 443 or 22 (blank = all)" />
             </div>
             <div style="padding-bottom:2px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-local-allow-lan">🧱 Allow LAN Subnet in UFW</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-local-allow-lan">Allow LAN Subnet in UFW</button>
             </div>
           </div>
         </div>
@@ -3089,7 +3096,7 @@
         <div class="card">
           <div class="card-header">
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-              <h2>🔐 Built-in Local Internal Root CA &amp; Offline SAN Certificates</h2>
+              <h2>Built-in Local Internal Root CA &amp; Offline SAN Certificates</h2>
               <span id="local-ca-badge"></span>
             </div>
             <div class="btn-row">
@@ -3131,7 +3138,7 @@
                 <input id="local-cert-days" type="text" value="825" />
               </div>
               <div style="padding-bottom:2px;">
-                <button type="button" class="btn btn-primary btn-sm" id="btn-local-issue-cert">🔐 Issue Offline Cert</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-local-issue-cert">Issue Offline Cert</button>
               </div>
             </div>
           </div>
@@ -3146,7 +3153,7 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>🌐 One-Click Local LAN Site (<code class="mono">dist/</code> or Proxy) + Offline HTTPS</h2>
+            <h2>One-Click Local LAN Site (<code class="mono">dist/</code> or Proxy) + Offline HTTPS</h2>
             <span class="badge badge-pass">100% Offline · Zero Let's Encrypt Required</span>
           </div>
           <div class="form-grid">
@@ -3192,7 +3199,7 @@
               <label class="checkbox-row"><input type="checkbox" id="local-site-hosts-entry" checked /> Add hostname to <code class="mono">/etc/hosts</code></label>
               <label class="checkbox-row"><input type="checkbox" id="local-site-overwrite" /> Overwrite existing non-Bastion config</label>
             </div>
-            <button type="button" class="btn btn-primary" id="btn-local-deploy-site">🚀 Deploy Local LAN Site &amp; Offline HTTPS</button>
+            <button type="button" class="btn btn-primary" id="btn-local-deploy-site">Deploy Local LAN Site &amp; Offline HTTPS</button>
           </div>
 
           <div class="table-wrap" style="margin-top:16px;">
@@ -3205,8 +3212,8 @@
 
         <div class="card">
           <div class="card-header">
-            <h2>📦 Offline <code class="mono">.deb</code> Package Installer (Air-Gapped Servers)</h2>
-            <button type="button" class="btn btn-sm" onclick="switchTab('ftp')">📂 Open FTP to Upload .deb</button>
+            <h2>Offline <code class="mono">.deb</code> Package Installer (Air-Gapped Servers)</h2>
+            <button type="button" class="btn btn-sm" onclick="switchTab('ftp')">Open FTP to Upload .deb</button>
           </div>
           <p style="margin:0 0 12px;color:var(--muted);font-size:0.84rem;">
             On air-gapped servers without internet access, upload <code class="mono">.deb</code> packages via Bastion's Dual-Pane FTP (e.g., to <code class="mono">/tmp/</code>) and install them locally with <code class="mono">dpkg -i</code>.
@@ -3217,7 +3224,7 @@
               <input id="local-deb-path" type="text" placeholder="/tmp/package_name_amd64.deb" />
             </div>
             <div style="padding-bottom:2px;">
-              <button type="button" class="btn btn-primary btn-sm" id="btn-local-install-deb">📦 Install Local .deb</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-local-install-deb">Install Local .deb</button>
             </div>
           </div>
         </div>
@@ -3229,7 +3236,7 @@
           <div class="card-header">
             <h2>Configuration Backups &amp; Rollback</h2>
             <div class="btn-row">
-              <button class="btn btn-sm" id="btn-backups-export-html">📄 Compliance PDF/HTML</button>
+              <button class="btn btn-sm" id="btn-backups-export-html">Compliance PDF/HTML</button>
               <button class="btn btn-sm" id="btn-backups-export-csv">CSV</button>
               <button class="btn btn-sm" id="btn-backups-export-json">JSON</button>
               <button class="btn btn-sm" id="btn-reload-backups">Reload</button>
@@ -3425,7 +3432,7 @@
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
       <h3 id="dlg-vpn-title" style="margin:0;">WireGuard Client Profile</h3>
       <div class="btn-row">
-        <button type="button" class="btn btn-sm" id="btn-vpn-copy-conf">📋 Copy .conf</button>
+        <button type="button" class="btn btn-sm" id="btn-vpn-copy-conf">Copy .conf</button>
         <button type="button" class="btn btn-primary btn-sm" id="btn-vpn-dl-conf">⬇ Download .conf</button>
         <button type="button" class="btn btn-sm" onclick="document.getElementById('dlg-vpn-profile').close()">Close</button>
       </div>
@@ -3451,7 +3458,7 @@
       <input id="app-nginx-email" type="text" placeholder="admin@example.com" />
     </div>
     <div class="btn-row" style="margin-top:12px;">
-      <button type="button" class="btn btn-primary" id="btn-app-nginx-submit">🌐 Deploy Nginx Reverse Proxy + SSL</button>
+      <button type="button" class="btn btn-primary" id="btn-app-nginx-submit">Deploy Nginx Reverse Proxy + SSL</button>
       <button type="button" class="btn" onclick="document.getElementById('dlg-app-nginx').close()">Cancel</button>
     </div>
   </dialog>
@@ -3497,7 +3504,7 @@
 
   <div id="toast" role="status" aria-live="polite">
     <span id="toast-msg"></span>
-    <button type="button" id="toast-close" aria-label="Dismiss notification">✕</button>
+    <button type="button" id="toast-close" aria-label="Dismiss notification"></button>
   </div>
 
   <script>
