@@ -61,39 +61,129 @@
 
     [data-theme="light"] {
       color-scheme: light;
-      --bg: #F3F6F4;
+      --color-primary: #059669;
+      --color-on-primary: #FFFFFF;
+      --color-accent: #DC2626;
+      --bg: #F8FAFC;
       --sidebar-bg: #FFFFFF;
       --surface: #FFFFFF;
-      --surface-2: #F8FAF9;
-      --surface-3: #E6EFE9;
-      --border: #CBD8CF;
-      --border-strong: #94B09D;
-      --text: #0A140D;
-      --muted: #425449;
-      --accent: #047857;
-      --accent-soft: rgba(4, 120, 87, 0.10);
-      --accent-hover: #065F46;
-      --green: #047857;
-      --red: #B91C1C;
-      --amber: #B45309;
-      --badge-pass-bg: rgba(4, 120, 87, 0.12);
-      --badge-pass-fg: #065F46;
-      --badge-fail-bg: rgba(220, 38, 38, 0.12);
+      --surface-2: #F1F5F9;
+      --surface-3: #E2E8F0;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text: #0F172A;
+      --muted: #475569;
+      --accent: #059669;
+      --accent-soft: rgba(5, 150, 105, 0.10);
+      --accent-hover: #047857;
+      --green: #059669;
+      --red: #DC2626;
+      --amber: #D97706;
+      --badge-pass-bg: #DCFCE7;
+      --badge-pass-fg: #166534;
+      --badge-fail-bg: #FEE2E2;
       --badge-fail-fg: #991B1B;
-      --badge-warn-bg: rgba(217, 119, 6, 0.14);
+      --badge-warn-bg: #FEF3C7;
       --badge-warn-fg: #92400E;
-      --badge-info-bg: rgba(2, 132, 199, 0.12);
+      --badge-info-bg: #E0F2FE;
       --badge-info-fg: #075985;
-      --badge-muted-bg: rgba(100, 116, 139, 0.14);
+      --badge-muted-bg: #F1F5F9;
       --badge-muted-fg: #334155;
-      --danger-bg: rgba(220, 38, 38, 0.09);
+      --danger-bg: #FEF2F2;
       --danger-fg: #B91C1C;
-      --danger-border: rgba(220, 38, 38, 0.35);
-      --topbar-bg: rgba(255, 255, 255, 0.92);
-      --row-hover: rgba(4, 120, 87, 0.05);
-      --shadow-sm: 0 1px 3px rgba(10, 20, 13, 0.08);
-      --shadow-md: 0 10px 25px rgba(10, 20, 13, 0.10);
-      --glow-primary: none;
+      --danger-border: #FECACA;
+      --topbar-bg: rgba(255, 255, 255, 0.94);
+      --row-hover: #F8FAFC;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 10px 28px rgba(15, 23, 42, 0.10);
+      --glow-primary: 0 2px 10px rgba(5, 150, 105, 0.20);
+    }
+
+    [data-theme="light"] #auth-gate {
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(5, 150, 105, 0.09), transparent 55%),
+        linear-gradient(rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+    }
+    [data-theme="light"] input[type="text"],
+    [data-theme="light"] input[type="password"],
+    [data-theme="light"] select,
+    [data-theme="light"] textarea {
+      background: #FFFFFF;
+      border-color: #CBD5E1;
+      color: #0F172A;
+    }
+    [data-theme="light"] .table-wrap {
+      background: #FFFFFF;
+      border-color: #E2E8F0;
+    }
+    [data-theme="light"] th {
+      background: #F8FAFC;
+      color: #334155;
+      border-bottom: 1px solid #E2E8F0;
+    }
+    [data-theme="light"] pre.yaml-preview {
+      background: #F8FAFC;
+      color: #0F172A;
+      border-color: #E2E8F0;
+    }
+    [data-theme="light"] .stat-card {
+      border-top-color: #E2E8F0;
+    }
+    [data-theme="light"] .stat-card:hover {
+      border-top-color: var(--accent);
+    }
+    [data-theme="light"] nav.tabs button {
+      color: #475569;
+    }
+    [data-theme="light"] nav.tabs button:hover {
+      background: #F1F5F9;
+      color: #0F172A;
+    }
+    [data-theme="light"] nav.tabs button.active {
+      background: #ECFDF5;
+      color: #047857;
+      border-left-color: #059669;
+    }
+    [data-theme="light"] .btn {
+      background: #FFFFFF;
+      border-color: #CBD5E1;
+      color: #0F172A;
+    }
+    [data-theme="light"] .btn:hover {
+      background: #F8FAFC;
+      border-color: #059669;
+    }
+    [data-theme="light"] .btn-primary {
+      background: #059669;
+      border-color: #059669;
+      color: #FFFFFF;
+    }
+    [data-theme="light"] .btn-primary:hover {
+      background: #047857;
+      border-color: #047857;
+      color: #FFFFFF;
+    }
+    [data-theme="light"] .btn-danger {
+      background: #FEF2F2;
+      border-color: #FCA5A5;
+      color: #B91C1C;
+    }
+    [data-theme="light"] .btn-danger:hover {
+      background: #FEE2E2;
+      border-color: #DC2626;
+      color: #991B1B;
+    }
+    [data-theme="light"] dialog {
+      background: #FFFFFF;
+      border-color: #CBD5E1;
+      color: #0F172A;
+    }
+    [data-theme="light"] #toast {
+      background: #FFFFFF;
+      border-color: #CBD5E1;
+      color: #0F172A;
+      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
     }
 
     * { box-sizing: border-box; }
