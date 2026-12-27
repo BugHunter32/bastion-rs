@@ -4,20 +4,24 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bastion-RS Release Drop Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0b0f17;
-      --surface: #121826;
-      --border: #26324a;
-      --text: #e6edf7;
-      --muted: #8fa1be;
-      --accent: #38bdf8;
-      --green: #22c55e;
-      --red: #ef4444;
-      --amber: #f59e0b;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --bg: #050806;
+      --surface: #0C130E;
+      --border: #1D2D22;
+      --border-strong: #2C4634;
+      --text: #E6EFE8;
+      --muted: #94A3B8;
+      --accent: #00FF41;
+      --green: #00FF41;
+      --red: #FF3333;
+      --amber: #F59E0B;
+      --mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Fira Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     * { box-sizing: border-box; }
     body {
@@ -25,6 +29,11 @@
       min-height: 100vh;
       font-family: var(--sans);
       background: var(--bg);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(0, 255, 65, 0.08), transparent 55%),
+        linear-gradient(rgba(0, 255, 65, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 65, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 32px 32px, 32px 32px;
       color: var(--text);
       display: flex;
       align-items: center;
@@ -35,12 +44,16 @@
       width: 100%;
       max-width: 640px;
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      border-top: 2px solid var(--accent);
+      border-radius: 12px;
       padding: 28px;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+      box-shadow: 0 20px 50px rgba(0,0,0,0.55), 0 0 22px rgba(0,255,65,0.12);
     }
-    h1 { margin: 0 0 6px; font-size: 1.35rem; }
+    h1 { margin: 0 0 6px; font-size: 1.3rem; font-family: var(--mono); display: flex; align-items: center; gap: 10px; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: 0.01ms !important; }
+    }
     .sub { color: var(--muted); font-size: 0.9rem; margin: 0 0 18px; }
     .badge {
       display: inline-block;
@@ -106,14 +119,19 @@
 <body>
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
-      <h1>📦 Release Drop Portal</h1>
+      <h1>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+        <span>Release Drop Portal</span>
+      </h1>
       <span id="status-badge" class="badge b-wait">LOADING...</span>
     </div>
     <p class="sub" id="drop-meta">Validating release link...</p>
 
     <div id="portal-body" style="display:none;">
       <div class="dropzone" id="dropzone">
-        <div style="font-size:1.4rem;margin-bottom:6px;">⬆️</div>
+        <div style="margin-bottom:8px;color:var(--accent);">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
         <strong>Drag &amp; drop release files here</strong>
         <div style="font-size:0.84rem;color:var(--muted);margin-top:4px;">or click to select files from your computer</div>
         <input type="file" id="file-input" multiple style="display:none;" />

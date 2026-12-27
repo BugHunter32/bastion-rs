@@ -4,80 +4,96 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Bastion-RS Security Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
+    /* Bastion-RS Design System (ui-ux-pro-max: Cybersecurity Ops Console, Density 8/10) */
     :root {
       color-scheme: dark;
-      --bg: #090d16;
-      --sidebar-bg: #0c1220;
-      --surface: #111827;
-      --surface-2: #182234;
-      --surface-3: #1f2b42;
-      --border: #25334d;
-      --border-strong: #36496e;
-      --text: #eef3fb;
-      --muted: #9eb0cb;
-      --accent: #38bdf8;
-      --accent-soft: rgba(56, 189, 248, 0.14);
-      --accent-hover: #0ea5e9;
-      --green: #22c55e;
-      --red: #ef4444;
-      --amber: #f59e0b;
-      --badge-pass-bg: rgba(34, 197, 94, 0.16);
-      --badge-pass-fg: #86efac;
-      --badge-fail-bg: rgba(239, 68, 68, 0.16);
-      --badge-fail-fg: #fca5a5;
+      --color-primary: #00FF41;
+      --color-on-primary: #041308;
+      --color-accent: #FF3333;
+      --bg: #050806;
+      --sidebar-bg: #080E0A;
+      --surface: #0C130E;
+      --surface-2: #111C14;
+      --surface-3: #17271C;
+      --border: #1D2D22;
+      --border-strong: #2C4634;
+      --text: #E6EFE8;
+      --muted: #94A3B8;
+      --accent: #00FF41;
+      --accent-soft: rgba(0, 255, 65, 0.11);
+      --accent-hover: #2BFF63;
+      --green: #00FF41;
+      --red: #FF3333;
+      --amber: #F59E0B;
+      --badge-pass-bg: rgba(0, 255, 65, 0.13);
+      --badge-pass-fg: #4ADE80;
+      --badge-fail-bg: rgba(255, 51, 51, 0.15);
+      --badge-fail-fg: #FCA5A5;
       --badge-warn-bg: rgba(245, 158, 11, 0.16);
-      --badge-warn-fg: #fcd34d;
-      --badge-info-bg: rgba(56, 189, 248, 0.16);
-      --badge-info-fg: #7dd3fc;
-      --badge-muted-bg: rgba(158, 176, 203, 0.16);
-      --badge-muted-fg: #cbd5e1;
-      --danger-bg: rgba(239, 68, 68, 0.14);
-      --danger-fg: #fca5a5;
-      --danger-border: rgba(239, 68, 68, 0.45);
-      --topbar-bg: rgba(9, 13, 22, 0.88);
-      --row-hover: rgba(56, 189, 248, 0.05);
-      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-      --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.35);
+      --badge-warn-fg: #FCD34D;
+      --badge-info-bg: rgba(56, 189, 248, 0.15);
+      --badge-info-fg: #7DD3FC;
+      --badge-muted-bg: rgba(148, 163, 184, 0.14);
+      --badge-muted-fg: #CBD5E1;
+      --danger-bg: rgba(255, 51, 51, 0.12);
+      --danger-fg: #FCA5A5;
+      --danger-border: rgba(255, 51, 51, 0.42);
+      --topbar-bg: rgba(5, 8, 6, 0.92);
+      --row-hover: rgba(0, 255, 65, 0.045);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.55);
+      --glow-primary: 0 0 18px rgba(0, 255, 65, 0.18);
+      --space-xs: 2px;
+      --space-sm: 4px;
+      --space-md: 8px;
+      --space-lg: 12px;
+      --space-xl: 16px;
+      --space-2xl: 24px;
+      --space-3xl: 32px;
       --radius: 10px;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Fira Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     [data-theme="light"] {
       color-scheme: light;
-      --bg: #f1f5f9;
-      --sidebar-bg: #ffffff;
-      --surface: #ffffff;
-      --surface-2: #f8fafc;
-      --surface-3: #e2e8f0;
-      --border: #cbd5e1;
-      --border-strong: #94a3b8;
-      --text: #0f172a;
-      --muted: #475569;
-      --accent: #0284c7;
-      --accent-soft: rgba(2, 132, 199, 0.11);
-      --accent-hover: #0369a1;
-      --green: #15803d;
-      --red: #b91c1c;
-      --amber: #b45309;
-      --badge-pass-bg: rgba(22, 163, 74, 0.14);
-      --badge-pass-fg: #166534;
-      --badge-fail-bg: rgba(220, 38, 38, 0.13);
-      --badge-fail-fg: #991b1b;
-      --badge-warn-bg: rgba(217, 119, 6, 0.15);
-      --badge-warn-fg: #92400e;
-      --badge-info-bg: rgba(2, 132, 199, 0.13);
+      --bg: #F3F6F4;
+      --sidebar-bg: #FFFFFF;
+      --surface: #FFFFFF;
+      --surface-2: #F8FAF9;
+      --surface-3: #E6EFE9;
+      --border: #CBD8CF;
+      --border-strong: #94B09D;
+      --text: #0A140D;
+      --muted: #425449;
+      --accent: #047857;
+      --accent-soft: rgba(4, 120, 87, 0.10);
+      --accent-hover: #065F46;
+      --green: #047857;
+      --red: #B91C1C;
+      --amber: #B45309;
+      --badge-pass-bg: rgba(4, 120, 87, 0.12);
+      --badge-pass-fg: #065F46;
+      --badge-fail-bg: rgba(220, 38, 38, 0.12);
+      --badge-fail-fg: #991B1B;
+      --badge-warn-bg: rgba(217, 119, 6, 0.14);
+      --badge-warn-fg: #92400E;
+      --badge-info-bg: rgba(2, 132, 199, 0.12);
       --badge-info-fg: #075985;
       --badge-muted-bg: rgba(100, 116, 139, 0.14);
       --badge-muted-fg: #334155;
-      --danger-bg: rgba(220, 38, 38, 0.10);
-      --danger-fg: #b91c1c;
+      --danger-bg: rgba(220, 38, 38, 0.09);
+      --danger-fg: #B91C1C;
       --danger-border: rgba(220, 38, 38, 0.35);
-      --topbar-bg: rgba(255, 255, 255, 0.90);
-      --row-hover: rgba(2, 132, 199, 0.06);
-      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
-      --shadow-md: 0 10px 25px rgba(15, 23, 42, 0.10);
+      --topbar-bg: rgba(255, 255, 255, 0.92);
+      --row-hover: rgba(4, 120, 87, 0.05);
+      --shadow-sm: 0 1px 3px rgba(10, 20, 13, 0.08);
+      --shadow-md: 0 10px 25px rgba(10, 20, 13, 0.10);
+      --glow-primary: none;
     }
 
     * { box-sizing: border-box; }
@@ -88,6 +104,27 @@
       color: var(--text);
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .brand-title, .topbar-title, .stat-value {
+      font-family: var(--mono);
+      letter-spacing: -0.015em;
+    }
+
+    .nav-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      opacity: 0.85;
+    }
+    nav.tabs button.active .nav-icon { opacity: 1; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
     }
 
     :focus-visible {
@@ -102,18 +139,24 @@
       align-items: center;
       justify-content: center;
       padding: 24px;
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(0, 255, 65, 0.08), transparent 55%),
+        linear-gradient(rgba(0, 255, 65, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 65, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 32px 32px, 32px 32px;
     }
     .auth-card {
       width: 100%;
-      max-width: 430px;
+      max-width: 440px;
       background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      border-top: 2px solid var(--accent);
+      border-radius: 12px;
       padding: 32px;
-      box-shadow: var(--shadow-md);
+      box-shadow: var(--shadow-md), var(--glow-primary);
     }
-    .auth-card h1 { margin: 0 0 6px; font-size: 1.38rem; }
-    .auth-card p { margin: 0 0 20px; color: var(--muted); font-size: 0.9rem; }
+    .auth-card h1 { margin: 0 0 8px; font-size: 1.32rem; display: flex; align-items: center; gap: 10px; }
+    .auth-card p { margin: 0 0 22px; color: var(--muted); font-size: 0.9rem; }
 
     /* 2-Column ISO Ops App Shell */
     #app {
@@ -394,19 +437,22 @@
     .stat-card {
       background: var(--surface);
       border: 1px solid var(--border);
+      border-top: 2px solid var(--border-strong);
       border-radius: var(--radius);
-      padding: 15px 18px;
+      padding: 14px 16px;
       box-shadow: var(--shadow-sm);
+      transition: border-color 180ms ease;
     }
-    .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
-    .stat-value { font-size: 1.65rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .stat-card:hover { border-top-color: var(--accent); }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; font-weight: 600; font-family: var(--mono); }
+    .stat-value { font-size: 1.58rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px;
-      margin-bottom: 18px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
       box-shadow: var(--shadow-sm);
     }
     .card-header {
@@ -439,8 +485,18 @@
     .btn:hover { border-color: var(--accent); background: var(--surface-3); }
     .btn:active { transform: translateY(1px); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-    .btn-primary { background: var(--accent); color: #05131f; border-color: var(--accent); }
-    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #05131f; }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--color-on-primary, #041308);
+      border-color: var(--accent);
+      font-weight: 700;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: var(--color-on-primary, #041308);
+      box-shadow: var(--glow-primary);
+    }
     .btn-danger { background: var(--danger-bg); color: var(--danger-fg); border-color: var(--danger-border); }
     .btn-danger:hover { filter: brightness(1.1); border-color: var(--red); }
     .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
@@ -614,8 +670,11 @@
   <!-- Auth Gate -->
   <section id="auth-gate">
     <form class="auth-card" id="auth-form">
-      <h1>🛡️ Bastion-RS Console</h1>
-      <p>Enter the access token printed by <code class="mono">bastion ui</code> or <code class="mono">/etc/bastion/ui.token</code> to manage server hardening, users, and Nginx/SSL.</p>
+      <h1>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span>Bastion-RS Console</span>
+      </h1>
+      <p>Enter the access token printed by <code class="mono">bastion ui</code> or <code class="mono">/etc/bastion/ui.token</code> to manage server hardening, eBPF runtime security, users, and deployments.</p>
       <div class="field">
         <label for="token-input">Access Token</label>
         <input id="token-input" type="password" autocomplete="off" placeholder="Paste access token..." required />
@@ -630,97 +689,97 @@
     <div id="sidebar-backdrop" class="sidebar-backdrop"></div>
     <aside id="app-sidebar" class="sidebar" aria-label="Primary Sidebar">
       <div class="sidebar-brand">
-        <span style="font-size:1.35rem;" aria-hidden="true">🛡️</span>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
         <div>
           <div class="brand-title">BASTION-RS</div>
-          <div class="brand-sub">Linux &amp; Cloud Ops Console</div>
+          <div class="brand-sub">SecOps &amp; Infrastructure Console</div>
         </div>
       </div>
 
       <nav class="tabs" role="navigation" aria-label="Console sections">
         <div class="nav-group-label">Security</div>
         <button class="active" data-tab="audit" aria-current="page">
-          <span class="nav-label"><span>🛡️</span><span>Audit &amp; Harden</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><span>Audit &amp; Harden</span></span>
           <span class="nav-pill fail" id="nav-badge-audit"></span>
         </button>
         <button data-tab="rules">
-          <span class="nav-label"><span>📜</span><span>Hardening Rules</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg><span>Hardening Rules</span></span>
         </button>
         <button data-tab="ports">
-          <span class="nav-label"><span>🧱</span><span>Ports &amp; Firewall</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v6M15 9v6M9 15v6"/></svg><span>Ports &amp; Firewall</span></span>
         </button>
         <button data-tab="intrusion" id="tab-btn-intrusion">
-          <span class="nav-label"><span>🚨</span><span>Intrusion &amp; Fail2Ban</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg><span>Intrusion &amp; Fail2Ban</span></span>
           <span class="nav-pill fail" id="nav-badge-bans" style="display:none;"></span>
         </button>
         <button data-tab="fim" id="tab-btn-fim">
-          <span class="nav-label"><span>🔍</span><span>File Integrity &amp; Alerts</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><span>File Integrity &amp; Alerts</span></span>
           <span class="nav-pill fail" id="nav-badge-fim" style="display:none;"></span>
         </button>
         <button data-tab="falco" id="tab-btn-falco">
-          <span class="nav-label"><span>🦅</span><span>Falco Runtime</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Falco Runtime</span></span>
           <span class="nav-pill fail" id="nav-badge-falco" style="display:none;"></span>
         </button>
         <button data-tab="tetragon" id="tab-btn-tetragon">
-          <span class="nav-label"><span>🐝</span><span>Tetragon eBPF</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/></svg><span>Tetragon eBPF</span></span>
         </button>
         <button data-tab="vpn" id="tab-btn-vpn">
-          <span class="nav-label"><span>🛰️</span><span>WireGuard VPN</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10"/><path d="M12 12 21 3"/><path d="M16 3h5v5"/></svg><span>WireGuard VPN</span></span>
         </button>
 
         <div class="nav-group-label">Identity &amp; Access</div>
         <button data-tab="users">
-          <span class="nav-label"><span>👥</span><span>Users &amp; Sudo</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg><span>Users &amp; Sudo</span></span>
         </button>
         <button data-tab="permissions">
-          <span class="nav-label"><span>🔐</span><span>Folder Permissions</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Folder Permissions</span></span>
         </button>
 
         <div class="nav-group-label">Web &amp; Deployments</div>
         <button data-tab="infra" id="tab-btn-infra">
-          <span class="nav-label"><span>🌊</span><span>DigitalOcean Domain Deployment Manager</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg><span>DigitalOcean Domain Deployment Manager</span></span>
         </button>
         <button data-tab="godaddy" id="tab-btn-godaddy">
-          <span class="nav-label"><span>🌍</span><span>GoDaddy Deployment Manager</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3m9 9a9 9 0 0 1-9-9m9 9c1.66 0 3-4.03 3-9s-1.34-9-3-9m0 18c-1.66 0-3-4.03-3-9s1.34-9 3-9"/></svg><span>GoDaddy Deployment Manager</span></span>
         </button>
         <button data-tab="local" id="tab-btn-local" style="display:none;">
-          <span class="nav-label"><span>🏢</span><span>Local LAN &amp; Offline SSL</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><span>Local LAN &amp; Offline SSL</span></span>
         </button>
         <button data-tab="apps" id="tab-btn-apps">
-          <span class="nav-label"><span>🚀</span><span>App Runner &amp; .env</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg><span>App Runner &amp; .env</span></span>
         </button>
         <button data-tab="pm2" id="tab-btn-pm2">
-          <span class="nav-label"><span>⚙️</span><span>PM2 Manager</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>PM2 Manager</span></span>
         </button>
         <button data-tab="springboot" id="tab-btn-springboot">
-          <span class="nav-label"><span>☕</span><span>Spring Boot JAR</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg><span>Spring Boot JAR</span></span>
         </button>
         <button data-tab="ftp">
-          <span class="nav-label"><span>📂</span><span>File Transfer (FTP)</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg><span>File Transfer (FTP)</span></span>
         </button>
         <button data-tab="drops">
-          <span class="nav-label"><span>📦</span><span>Release Drops</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg><span>Release Drops</span></span>
           <span class="nav-pill pass" id="nav-badge-drops"></span>
         </button>
 
         <div class="nav-group-label">System &amp; Runtime</div>
         <button data-tab="health">
-          <span class="nav-label"><span>📈</span><span>Health &amp; Logs</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg><span>Health &amp; Logs</span></span>
         </button>
         <button data-tab="processes" id="tab-btn-processes">
-          <span class="nav-label"><span>⚡</span><span>Process Explorer</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg><span>Process Explorer</span></span>
         </button>
         <button data-tab="docker" id="tab-btn-docker">
-          <span class="nav-label"><span>🐳</span><span>Docker</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg><span>Docker</span></span>
         </button>
         <button data-tab="databases" id="tab-btn-databases">
-          <span class="nav-label"><span>🗄️</span><span>Databases</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg><span>Databases</span></span>
         </button>
         <button data-tab="backups">
-          <span class="nav-label"><span>🕰️</span><span>Backups &amp; Activity</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Backups &amp; Activity</span></span>
         </button>
         <button data-tab="ai" id="tab-btn-ai">
-          <span class="nav-label"><span>🤖</span><span>Local AI Chatbot</span></span>
+          <span class="nav-label"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg><span>Local AI Chatbot</span></span>
           <span class="nav-pill" id="nav-badge-ai" style="display:none;"></span>
         </button>
       </nav>

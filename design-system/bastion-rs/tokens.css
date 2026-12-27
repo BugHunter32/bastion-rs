@@ -1,0 +1,41 @@
+/* Design Tokens - Auto-generated */
+/* Do not edit directly - modify tokens.json instead */
+
+/* === PRIMITIVES === */
+:root {
+
+}
+
+/* === SEMANTIC === */
+:root {
+  --color-primary: #00FF41;
+  --color-on-primary: #0F172A;
+  --color-secondary: #0D0D0D;
+  --color-on-secondary: #FFFFFF;
+  --color-accent: #FF3333;
+  --color-on-accent: #000000;
+  --color-background: #000000;
+  --color-foreground: #E0E0E0;
+  --color-card: #0C130E;
+  --color-card-foreground: #E0E0E0;
+  --color-muted: #181818;
+  --color-muted-foreground: #94A3B8;
+  --color-border: #1F1F1F;
+  --color-destructive: #EF4444;
+  --color-on-destructive: #000000;
+  --color-ring: #00FF41;
+  --font-heading: "Fira Code", monospace;
+  --font-body: "Fira Sans", sans-serif;
+  --space-xs: 2px;
+  --space-sm: 4px;
+  --space-md: 8px;
+  --space-lg: 12px;
+  --space-xl: 16px;
+  --space-2xl: 24px;
+  --space-3xl: 32px;
+}
+
+/* === COMPONENTS === */
+:root {
+
+}
