@@ -6,7 +6,7 @@
   <title>Bastion-RS Security Console</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Fira+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     /* Bastion-RS Design System (Crimson Ops Dark Mode + Clean Slate Light Mode) */
     :root {
@@ -55,8 +55,8 @@
       --space-2xl: 24px;
       --space-3xl: 32px;
       --radius: 10px;
-      --mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --sans: "Fira Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
     [data-theme="light"] {
@@ -201,14 +201,18 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    h1, h2, h3, .topbar-title {
+    h1, h2, h3, .topbar-title, .brand-title {
       font-family: var(--sans);
       font-weight: 700;
       letter-spacing: -0.02em;
     }
-    .brand-title, .stat-value {
-      font-family: var(--mono);
-      letter-spacing: -0.015em;
+    .stat-value {
+      font-family: var(--sans);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.025em;
+    }
+    .mono, code, pre, textarea {
+      font-variant-ligatures: none;
     }
 
     .nav-icon {
@@ -551,7 +555,7 @@
       transition: border-color 180ms ease;
     }
     .stat-card:hover { border-top-color: var(--accent); }
-    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; font-weight: 600; font-family: var(--mono); }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
     .stat-value { font-size: 1.58rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
     .card {
