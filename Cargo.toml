@@ -1,6 +1,6 @@
 [package]
 name = "bastion-rs"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "A fast, idempotent, YAML rule-based Linux server hardening, eBPF runtime security (Falco/Tetragon), and DevOps management CLI & Web Console."
 license = "AGPL-3.0-only"
