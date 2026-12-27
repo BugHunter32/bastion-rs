@@ -34,17 +34,25 @@ cargo test
 ```
 
 ### 2. Contribute to the Rust Engine or Embedded Web Console
-1. Fork the repository and create a feature branch:
+1. Check [ROADMAP.md](ROADMAP.md) for pending features and open issues, and review the **Basic Rules for Contributors** in [CONTRIBUTORS.md](CONTRIBUTORS.md).
+2. Fork the repository and create a feature branch:
    ```bash
    git checkout -b feat/your-feature
    ```
-2. Run the full test suite and ensure zero compiler warnings:
+3. Run the full test suite and ensure zero compiler warnings:
    ```bash
    cargo test
+   cargo clippy --all-targets
    cargo build --release
    ```
-3. Never commit secrets, personal hostnames, or system backups.
-4. Open a Pull Request describing what your change does and how you tested it.
+4. Never commit secrets, real IP addresses, personal hostnames/emails, or system backups.
+5. Open a Pull Request describing what your change does, how you tested it, and optionally add your handle to [CONTRIBUTORS.md](CONTRIBUTORS.md).
+
+## Pull Request Checklist
+- [ ] Changes are idempotent and create backups before modifying any host config file.
+- [ ] All user inputs (paths, IPs, domains, usernames, commands) are strictly validated.
+- [ ] Unit tests added/updated and `cargo test` passes (`0` failures).
+- [ ] Zero secrets, personal domains, or private IPs included.
 
 ## License
 By contributing to Bastion-RS, you agree that your contributions will be licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**.

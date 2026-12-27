@@ -175,6 +175,15 @@ cargo test
 
 ---
 
+## Roadmap & Contributing
+
+Want to help build Bastion-RS? Check out:
+- [ROADMAP.md](ROADMAP.md) — Pending features (multi-distro support, CIS rule packs, k3s/Kubernetes, RBAC, Prometheus metrics, fleet mode)
+- [CONTRIBUTORS.md](CONTRIBUTORS.md) — Maintainers, community contributors, and basic contributor rules
+- [CONTRIBUTING.md](CONTRIBUTING.md) — How to add YAML rules, run tests, and submit Pull Requests
+
+---
+
 ## License
 
 Copyright (C) 2026 BugHunter32
