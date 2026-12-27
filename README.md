@@ -6,6 +6,28 @@ Bastion-RS is an all-in-one Linux server auditing, hardening, infrastructure ope
 
 ---
 
+## Screenshots
+
+### Security Posture & Compliance Audit (Emerald Dark Mode)
+![Bastion-RS Dashboard — Dark Mode](docs/screenshots/dashboard-dark.png)
+
+### Light Mode (Slate + Indigo)
+![Bastion-RS Dashboard — Light Mode](docs/screenshots/dashboard-light.png)
+
+### Cilium Tetragon eBPF Runtime Security
+![Bastion-RS — Tetragon eBPF](docs/screenshots/ebpf-tetragon.png)
+
+### Ports & UFW Firewall Manager
+![Bastion-RS — Ports & Firewall](docs/screenshots/ports-firewall.png)
+
+### One-Click Spring Boot JAR + PM2 Deployer (Auto-JDK)
+![Bastion-RS — Spring Boot JAR Deployer](docs/screenshots/spring-boot.png)
+
+### Local AI DevOps Assistant (Ollama — RAM-Aware & On/Off Toggle)
+![Bastion-RS — Local AI DevOps Assistant](docs/screenshots/ai-assistant.png)
+
+---
+
 ## Features
 
 ### 🔒 Security
